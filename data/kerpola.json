@@ -1,0 +1,398 @@
+{
+  "meta": {
+    "title": "Kerpola · PoE2 Lich Guide",
+    "subtitle": "Akt 3 Optimierungs-Companion (ED / Contagion)",
+    "guideVersion": "1.0",
+    "updatedAt": "2026-12-26",
+    "poeNinjaUrl": "https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola",
+    "youtubeUrl": "https://youtu.be/XzJ48I2ZVy8",
+    "mobalyticsUrl": "https://mobalytics.gg/poe-2/builds/chaos-dot-lich-starter-deadrabbit",
+    "defaultSyncKey": "kerpola-act3"
+  },
+  "initialSnapshot": {
+    "name": "Kerpola",
+    "level": 46,
+    "className": "Witch",
+    "ascendancy": "Lich",
+    "combinedDps": 1138,
+    "life": 653,
+    "es": 574,
+    "mana": 576,
+    "spirit": 97,
+    "spiritFree": 7,
+    "res": {
+      "fire": 45,
+      "cold": -20,
+      "lightning": 13,
+      "chaos": 7
+    },
+    "weapon1": "Sapphire Rending Staff of Osmosis (Magic, 0 DMG-Mods, 0 Sockel)",
+    "weapon2": "Braced Tower Shield (Lvl 12)",
+    "ring1": "Ming's Heart",
+    "ring2": "Impure Gold Ring of the Mongoose (Magic)",
+    "belt": "Conservative Rawhide Belt of Steel Skin (Magic)",
+    "amulet": "Brood Noose (Rare, Cast Speed, 0 Spell-Level)",
+    "notes": "Baseline aus PoB2-Export (Akt 3, nach Minion-Umstellung)"
+  },
+  "bugWarning": {
+    "title": "Lich-Bug-Warnung (PoE2 1.0): Eldritch Empowerment",
+    "text": "Skill auf keinen Fall Eldritch Empowerment, solange du Contagion / Decaying Hex spielst! Durch einen bekannten 1.0-Bug zieht jeder Spread/Hit 5 % deines Energieschilds ab und leert es sofort. Bleib bei Soulless Form → Eternal Life."
+  },
+  "auditItems": [
+    {
+      "id": "audit-staff",
+      "severity": "critical",
+      "badge": "KRITISCH #1 · Auto-Check",
+      "title": "Stab hat 0 Schadens-Mods & 0 Sockel",
+      "summary": "Dein blauer Sapphire Rending Staff of Osmosis (iLvl 44) hat nur +Mana und Mana on Kill – kein +Chaos/Spell Level, kein % mehr Zauberschaden, keine Runen.",
+      "action": "Neuen Rending Staff mit +2/+3 Chaoszauber-Fertigkeiten & % mehr Zauberschaden besorgen und 2× Große Eisenrune sockeln (+200–350 % mehr Gesamt-DPS)."
+    },
+    {
+      "id": "audit-soulrend",
+      "severity": "critical",
+      "badge": "KRITISCH #2 · Auto-Check",
+      "title": "Soulrend & Despair haben 0 Support-Gems",
+      "summary": "Soulrend (Lvl 11) ist in 1.0 dein Haupt-Single-Target-Skill (~10× Schaden auf Gegnern mit Decay). Bei dir steckt aktuell kein einziger Support-Gem drin – ebenso in Despair und Withering Presence.",
+      "action": "Sofort 3 Supports in Soulrend (Swift Affliction + Chaos Mastery + Considered Casting) und Supports in Despair (Decaying Hex + Heightened Curse) einsetzen."
+    },
+    {
+      "id": "audit-mings",
+      "severity": "critical",
+      "badge": "KRITISCH #3 · Auto-Check",
+      "title": "Ming's Heart ist eine DoT-Falle",
+      "summary": "„Gain 30–40% of Damage as Extra Chaos Damage“ skaliert NICHT den Schaden über Zeit von Essence Drain, Contagion oder Soulrend! Gleichzeitig verlierst du -20 % Max Leben und -30 % Energieschild.",
+      "action": "Ming's Heart sofort ausziehen und durch einen gelben Ring mit Leben + Kälte-/Blitzwiderstand ersetzen."
+    },
+    {
+      "id": "audit-curse",
+      "severity": "high",
+      "badge": "HOCH #4",
+      "title": "Curse-Konflikt & Dark Effigy Mana-Fresser",
+      "summary": "Ohne Whispers of Doom (+1 Fluch-Limit) überschreibt Blasphemy + Temporal Chains ständig dein Despair auf Bossen. Zudem fressen 2 Dark Effigy Totems (Overabundance I) in 1.0 massiv Mana.",
+      "action": "Overabundance I durch Withering Touch + Efficiency ersetzen. Blasphemy nur anlassen, wenn Whispers of Doom geskillt ist."
+    },
+    {
+      "id": "audit-resis",
+      "severity": "high",
+      "badge": "HOCH #5 · Auto-Check",
+      "title": "Kälte -20 % / Blitz 13 % & schwacher Gürtel",
+      "summary": "Dein Rawhide Belt (blau) und Gold Ring (blau) haben 0 Leben und 0 Resistenzen. In Weapon Set 2 steckt nur ein Lvl-12-Schild ohne Curse-Setup.",
+      "action": "Gürtel/Ringe mit Leben + Kälte-/Blitz-Resi austauschen, freie Sockel mit Gletscher-/Sturmrunen füllen (Ziel: mind. 50–75 % Ele-Resis)."
+    }
+  ],
+  "rotation": {
+    "mechanic": {
+      "title": "Die wichtigste 1.0-Mechanik: Decay & Soulrend",
+      "text": "Essence Drain + Contagion (und Despair mit Decaying Hex) bauen Verfall (Decay) auf Gegnern auf – der Boss leuchtet sichtbar lila. Soulrend (vom Rending Staff) verbraucht dieses Decay für ~10× Schaden, ohne deine ED- oder Contagion-DoTs zu entfernen! Bonestorm und Unearth brauchst du ab jetzt nicht mehr."
+    },
+    "bossSteps": [
+      {
+        "step": 1,
+        "ws": "WS2",
+        "skill": "Sigil of Power + Despair",
+        "detail": "Wechselt automatisch auf Weapon Set 2 (Chiming Staff). Sigil unter dir legen + Despair auf den Boss."
+      },
+      {
+        "step": 2,
+        "ws": "WS1",
+        "skill": "Dark Effigy stellen",
+        "detail": "1 Totem (ohne Overabundance!). Stackt Wither über Withering Touch und schießt pro Chaos-DoT."
+      },
+      {
+        "step": 3,
+        "ws": "WS1",
+        "skill": "Contagion → Essence Drain",
+        "detail": "Beide DoTs sitzen auf dem Boss und bauen sofort Decay-Stapel auf (Boss wird lila)."
+      },
+      {
+        "step": 4,
+        "ws": "WS1",
+        "skill": "Soulrend spammen",
+        "detail": "Solange der Boss lila leuchtet, Soulrend feuern – das ist dein Haupt-Boss-Schaden!"
+      },
+      {
+        "step": 5,
+        "ws": "LOOP",
+        "skill": "Alle ~4–5 Sek. DoTs erneuern",
+        "detail": "Essence Drain (und bei Bedarf Contagion / Despair / Dark Effigy) auffrischen, dann weiter Soulrend."
+      }
+    ],
+    "clearSteps": [
+      {
+        "step": 1,
+        "skill": "Contagion auf den vordersten Mob",
+        "detail": "Startet die Ausbreitungskette auf die ganze Gruppe."
+      },
+      {
+        "step": 2,
+        "skill": "Essence Drain auf genau diesen Mob",
+        "detail": "Immer denselben Gegner treffen, der Contagion trägt."
+      },
+      {
+        "step": 3,
+        "skill": "Optional 1× Soulrend hinterher",
+        "detail": "Falls der erste Mob nicht sofort umfällt – beim Tod springen ED + Contagion auf die gesamte Gruppe über."
+      }
+    ],
+    "weaponSetSetup": [
+      {
+        "id": "rot-ws2-bind",
+        "label": "WS1 vs. WS2 im Skill-Menü (G → Pfeil rechts) gebunden",
+        "detail": "Nur WS2: Despair, Sigil of Power · Nur WS1: Soulrend, Essence Drain, Contagion, Dark Effigy · Beide Sets (I+II): Withering Presence, Blasphemy, Convalescence."
+      },
+      {
+        "id": "rot-ws2-passives",
+        "label": "Waffen-Set-Passivpunkte getrennt verteilt",
+        "detail": "Set 1 (Rot): Chaos-/Zauberschaden (Void, Lingering Horror, Dark Entries, Potent Incantation, Wither Away). Set 2 (Grün): Fluch-Wirkung, -Dauer & -Fläche."
+      },
+      {
+        "id": "rot-curse-check",
+        "label": "Curse-Limit geprüft (Blasphemy vs. Despair)",
+        "detail": "Ohne Whispers of Doom (+1 Fluch-Limit) Blasphemy + Temporal Chains vor Bossen deaktivieren, damit Despair aktiv bleibt!"
+      }
+    ]
+  },
+  "gems": [
+    {
+      "id": "gem-soulrend",
+      "skill": "Soulrend",
+      "ws": "WS1",
+      "priority": "critical",
+      "current": "Keine Supports!",
+      "target": [
+        "Swift Affliction",
+        "Chaos Mastery",
+        "Considered Casting"
+      ],
+      "alt": "Alternativ: Deliberation oder Acrimony",
+      "reason": "Dein Haupt-Boss-Schaden! 3 Supports bringen sofort +70–100 % mehr Soulrend-DPS."
+    },
+    {
+      "id": "gem-ed",
+      "skill": "Essence Drain",
+      "ws": "WS1",
+      "priority": "ok",
+      "current": "Swift Affliction II · Zenith II · Chain II",
+      "target": [
+        "Swift Affliction II",
+        "Zenith II",
+        "Chain II"
+      ],
+      "alt": "Bei harten Bossen optional: Chain II → Considered Casting / Chaos Mastery",
+      "reason": "Für Clear perfekt. Bei reinen Bossfights bringt ein dritter Schadens-Support spürbar mehr DoT."
+    },
+    {
+      "id": "gem-contagion",
+      "skill": "Contagion",
+      "ws": "WS1",
+      "priority": "ok",
+      "current": "Unleash · Magnified Area II · Chaotic Freeze",
+      "target": [
+        "Unleash",
+        "Magnified Area II",
+        "Chaotic Freeze"
+      ],
+      "alt": "Optional später: Persistence oder Intense Agony",
+      "reason": "Passt schon sehr gut!"
+    },
+    {
+      "id": "gem-effigy",
+      "skill": "Dark Effigy",
+      "ws": "WS1",
+      "priority": "high",
+      "current": "Overabundance I · Urgent Totems I · Controlled Destruction",
+      "target": [
+        "Urgent Totems I",
+        "Withering Touch",
+        "Efficiency"
+      ],
+      "alt": "Overabundance unbedingt raus! Alternativ: Controlled Destruction statt Efficiency",
+      "reason": "1 Totem spart in 1.0 massiv Mana; Withering Touch stackt Wither extrem schnell auf Bossen."
+    },
+    {
+      "id": "gem-despair",
+      "skill": "Despair",
+      "ws": "WS2",
+      "priority": "critical",
+      "current": "Keine Supports!",
+      "target": [
+        "Decaying Hex",
+        "Heightened Curse",
+        "Persistence"
+      ],
+      "alt": "Optional: Cursed Ground",
+      "reason": "Decaying Hex liefert extra Chaos-DoT + Decay; Heightened Curse senkt die Chaos-Resi des Bosses stärker."
+    },
+    {
+      "id": "gem-wither",
+      "skill": "Withering Presence",
+      "ws": "WS1+2",
+      "priority": "high",
+      "current": "Keine Supports!",
+      "target": [
+        "Persistence"
+      ],
+      "alt": "Oder Prolonged Duration",
+      "reason": "Hält deine Wither-Stapel auf Bossen länger und zuverlässiger oben."
+    },
+    {
+      "id": "gem-blasphemy",
+      "skill": "Blasphemy + Temporal Chains",
+      "ws": "WS1+2",
+      "priority": "warn",
+      "current": "Aktiv (fast voller Spirit)",
+      "target": [
+        "Nur mit Whispers of Doom aktiv!"
+      ],
+      "alt": "Ohne Whispers of Doom pausieren & Spirit ggf. für Convalescence nutzen",
+      "reason": "Verhindert, dass Temporal Chains dein Despair auf Bossen überschreibt."
+    }
+  ],
+  "gearTiers": [
+    {
+      "id": "zero",
+      "label": "0 Exalted",
+      "subtitle": "Sofort in 10 Minuten – ohne Handel",
+      "items": [
+        {
+          "id": "gear-0-mings",
+          "slot": "Ring 1",
+          "title": "Ming's Heart sofort ablegen",
+          "detail": "Durch beliebigen gelben Ring mit +Leben und Kälte-/Blitzwiderstand ersetzen (notfalls Händler + Transmute/Augment/Regal)."
+        },
+        {
+          "id": "gear-0-runes",
+          "slot": "Stab (Sockel)",
+          "title": "2 Sockel + 2× Große Eisenrune (Iron Rune)",
+          "detail": "Mit Artificer's Orb auf deinen besten Rending Staff sockeln → sofort +100 % erhöhter Zauberschaden gratis."
+        },
+        {
+          "id": "gear-0-belt",
+          "slot": "Gürtel & Resis",
+          "title": "Blauen Gürtel ersetzen & Runen sockeln",
+          "detail": "Gelber Gürtel mit Leben + Kälte-/Blitz-Resi. Freie Sockel in Helm/Handschuhen/Stiefeln mit Gletscher- & Sturmrunen füllen."
+        },
+        {
+          "id": "gear-0-respec",
+          "slot": "Passivbaum",
+          "title": "Rest-Minion-Knoten per Gold-Respec entfernen",
+          "detail": "Beim Hooded One in Chaos-/Zauberschaden & ES umschichten (Potent Incantation, Lingering Horror, Void, Dark Entries, Wither Away)."
+        }
+      ]
+    },
+    {
+      "id": "small",
+      "label": "1–10 Exalted",
+      "subtitle": "Erster Trade-Einstieg – größter DPS-Sprung pro Exalt",
+      "items": [
+        {
+          "id": "gear-small-staff",
+          "slot": "Prio 1 · Stab (1–5 Exalted)",
+          "title": "Neuer Rending Staff (LevelReq ≤ 46)",
+          "detail": "Pflicht: +2 oder +3 zur Stufe aller Chaoszauber-Fertigkeiten (+# to Level of all Chaos Spell Skills) & 45–65 %+ mehr Zauberschaden. Bonus: Zaubergeschwindigkeit, Verkümmerung (Wither), Verfall (Decay)."
+        },
+        {
+          "id": "gear-small-rings",
+          "slot": "Prio 2 · Ringe & Gürtel (je ~1 Exalt)",
+          "title": "Leben + 40–60 % Ele-Resis (Fokus Kälte & Blitz)",
+          "detail": "Mind. +50 maximales Leben + Widerstände. Bonus auf Ringen: erhöhter Chaosschaden, Zaubergeschwindigkeit, Mana-Regeneration."
+        },
+        {
+          "id": "gear-small-chiming",
+          "slot": "Prio 3 · WS2 (~1 Exalt / Händler)",
+          "title": "Chiming Staff für Weapon Set 2",
+          "detail": "Basis Chiming Staff (gewährt Sigil of Power). Bonus: erhöhte Fluch-Magnituden oder +Stufe aller Zauberfertigkeiten."
+        }
+      ]
+    },
+    {
+      "id": "medium",
+      "label": "10–30 Exalted",
+      "subtitle": "Übergang Akt 4 & frühes Endgame",
+      "items": [
+        {
+          "id": "gear-med-amulet",
+          "slot": "Amulett (5–10 Exalted)",
+          "title": "+1 oder +2 zur Stufe aller Zauberfertigkeiten",
+          "detail": "Dazu Wille (Spirit), maximales Leben, Zaubergeschwindigkeit und Widerstände (dein aktuelles hat zwar Cast Speed, aber 0 Spell-Level)."
+        },
+        {
+          "id": "gear-med-lich",
+          "slot": "Lich-Defensiv-Kern",
+          "title": "Atziri's Disdain + hohe ES-Basen",
+          "detail": "Zusammen mit Soulless Form + Eternal Life + Heavy Buffer bekommst du 25 % Schadensminderung. Brust, Handschuhe & Stiefel auf hohes ES + 20–25 % MS umstellen."
+        },
+        {
+          "id": "gear-med-staff55",
+          "slot": "Stab ab Level 55+",
+          "title": "Rending Staff mit +4 Chaoszauber",
+          "detail": "Mit hohem % mehr Zauberschaden, Zaubergeschwindigkeit und Verkümmerung/Verfall für den reibungslosen Atlas-Einstieg."
+        }
+      ]
+    }
+  ],
+  "regexes": [
+    {
+      "id": "guide-1to1",
+      "title": "Guide-Vendor-Regex (1:1 auf Deutsch)",
+      "pattern": "\"\\d+% erh.+beweg|zur stufe aller (chaos)?zauber|\\+\\d+ zu maximalem leben\"",
+      "desc": "Original aus DEADR4BB1Ts Guide: findet Bewegungsgeschwindigkeit, +Chaos-/Zauberstufen und flaches Leben.",
+      "tags": ["Vendor", "1:1 Guide"]
+    },
+    {
+      "id": "staff",
+      "title": "Stäbe (Rending Staff & Chaos-/Zauber-Stats)",
+      "pattern": "\"rending staff|zur stufe aller (chaos)?zauber|mehr zauberschaden|verk.mmerung|verfall\"",
+      "desc": "Highlightet jeden Rending Staff (auch weiß/blau zum Craften) sowie +Chaos/Zauber-Level, % mehr Zauberschaden, Wither-Magnitude & Decay.",
+      "tags": ["Stab", "WS1"]
+    },
+    {
+      "id": "ws2",
+      "title": "Weapon Set 2 (Chiming Staff & Flüche)",
+      "pattern": "\"chiming staff|fluch-mag|zur stufe aller zauber\"",
+      "desc": "Findet Chiming Staff (für Sigil of Power), erhöhte Fluch-Magnituden und +Stufe aller Zauberfertigkeiten.",
+      "tags": ["Fluch", "WS2"]
+    },
+    {
+      "id": "gear",
+      "title": "Rüstung, Stiefel & Defensiv-Gear",
+      "pattern": "\"erh.+beweg|maximalem leben|energieschild|zaubergeschw|zu wille|widerst\"",
+      "desc": "Filtert Bewegungsgeschwindigkeit, Leben, Energieschild, Cast Speed, Wille (Spirit) und alle Widerstände.",
+      "tags": ["Rüstung", "Stiefel"]
+    },
+    {
+      "id": "jewellery",
+      "title": "Schmuck (Ringe & Amulette)",
+      "pattern": "\"zur stufe aller zauber|zaubergeschw|zauberschaden|chaosschaden|zu wille|widerst\"",
+      "desc": "Findet +Zauberstufen (Amulette), Zaubergeschwindigkeit, Zauberschaden, Chaosschaden, Wille und Widerstände.",
+      "tags": ["Ringe", "Amulette"]
+    }
+  ],
+  "verification": [
+    {
+      "id": "ver-mings",
+      "title": "Ming's Heart raus → Leben & ES deutlich höher",
+      "detail": "Dein Leben springt sofort von ~653 auf ~800+, dein ES von ~574 auf ~800+."
+    },
+    {
+      "id": "ver-supports",
+      "title": "Supports in Soulrend, Despair & Dark Effigy sitzen",
+      "detail": "Boss-DPS ist spürbar flüssiger und dein Mana bleibt dank 1 Totem + Efficiency stabil."
+    },
+    {
+      "id": "ver-curse",
+      "title": "Despair-Symbol bleibt auf Bossen dauerhaft sichtbar",
+      "detail": "Nicht von Blasphemy + Temporal Chains überschrieben."
+    },
+    {
+      "id": "ver-staff",
+      "title": "Neuer Rending Staff + 2× Eisenrune im DoT-Tooltip prüfen",
+      "detail": "Immer den Chaos-Schaden-über-Zeit-DPS in den erweiterten Skill-Details vergleichen – nicht den kleinen Treffer-Tooltip vorne!"
+    },
+    {
+      "id": "ver-regex",
+      "title": "Deutsche Regex beim Händler in Akt 3 getestet",
+      "detail": "Immer inklusive Anführungszeichen \"...\" einfügen; passende Items leuchten gelb auf."
+    }
+  ]
+}
