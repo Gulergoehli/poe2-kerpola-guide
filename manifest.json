@@ -1,0 +1,10 @@
+{
+  "name": "Kerpola · PoE2 Lich Guide",
+  "short_name": "Kerpola PoE2",
+  "description": "Mobile Companion Guide, deutsche Regex & PoB2 Auto-Sync für Kerpola (Witch Lich ED/Contagion, PoE2 1.0)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0a0e",
+  "theme_color": "#0b0a0e",
+  "icons": []
+}
