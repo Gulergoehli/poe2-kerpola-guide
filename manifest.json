@@ -1,10 +1,10 @@
 {
-  "name": "Kerpola · PoE2 Lich Guide",
-  "short_name": "Kerpola PoE2",
-  "description": "Mobile Companion Guide, deutsche Regex & PoB2 Auto-Sync für Kerpola (Witch Lich ED/Contagion, PoE2 1.0)",
+  "name": "PoE 2 Cloud Trade Companion",
+  "short_name": "PoE2 Trade",
+  "description": "Cloud-gestützter Path of Exile 2 Price-Checker & Upgrade-Finder mit Gemini Helium, Supabase Vault und Live-Marktscan – optimiert für GeForce NOW Steam Deck, Mac & Mobile.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b0a0e",
-  "theme_color": "#0b0a0e",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
   "icons": []
 }

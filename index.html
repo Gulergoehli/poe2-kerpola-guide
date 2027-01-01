@@ -3,155 +3,327 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0a0e" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Kerpola · PoE2 Lich Guide</title>
+  <title>PoE 2 Cloud Trade Companion</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="header-top">
-        <div class="char-identity">
-          <div class="char-title-row">
-            <span class="char-name" id="char-name">Kerpola</span>
-            <span class="char-badge" id="char-badge">Lvl 46 Lich</span>
+  <!-- Auth Gate (Visible when signed out) -->
+  <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-emblem" aria-hidden="true">◈</span>
+        <div>
+          <h1 id="auth-title" class="auth-title">PoE 2 Cloud Trade Companion</h1>
+          <p class="auth-subtitle">Gemini Helium · Supabase Vault · Live-Marktscan</p>
+        </div>
+      </div>
+
+      <div class="segmented-control auth-mode-toggle" role="tablist" aria-label="Anmeldemodus">
+        <button type="button" class="seg-btn active" id="auth-tab-login" role="tab" aria-selected="true" data-auth-mode="login">
+          Einloggen
+        </button>
+        <button type="button" class="seg-btn" id="auth-tab-signup" role="tab" aria-selected="false" data-auth-mode="signup">
+          Erstmalig Passwort anlegen (Sign Up)
+        </button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="on">
+        <div class="field-group">
+          <label for="auth-email" class="field-label">E-Mail</label>
+          <input
+            id="auth-email"
+            name="email"
+            type="email"
+            class="text-input"
+            value="gulergoehli@gmail.com"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="auth-password" class="field-label">Passwort</label>
+          <input
+            id="auth-password"
+            name="password"
+            type="password"
+            class="text-input"
+            placeholder="Passwort eingeben"
+            minlength="6"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <p id="auth-hint" class="auth-hint">
+          Geschützter Einzelbenutzer-Zugang (nur autorisierter Owner).
+        </p>
+
+        <div id="auth-error" class="alert-box alert-error" role="alert" hidden></div>
+        <div id="auth-success" class="alert-box alert-success" role="status" hidden></div>
+
+        <button type="submit" id="auth-submit-btn" class="btn-primary btn-lg">
+          Einloggen
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Main App Shell (Visible when signed in) -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="header-brand-row">
+          <div class="brand-compact">
+            <span class="brand-emblem" aria-hidden="true">◈</span>
+            <span class="brand-name">PoE 2 Trade</span>
+            <span id="rate-badge" class="rate-badge" hidden>1 Div ≈ -- Ex</span>
           </div>
-          <p class="char-subtitle" id="char-subtitle">Akt 3 Optimierungs-Companion (ED / Contagion)</p>
+
+          <div class="header-right-actions">
+            <button type="button" id="btn-open-vault" class="btn-vault" aria-haspopup="dialog" aria-controls="modal-vault">
+              <span id="vault-status-dot" class="status-dot" aria-hidden="true"></span>
+              <span>Cloud-Tresor</span>
+            </button>
+          </div>
         </div>
-        <div class="header-actions">
-          <button type="button" class="btn-action btn-pob" id="btn-open-pob" aria-label="PoB2 Charakter-Stand abgleichen">
-            <span aria-hidden="true">🔄</span>
-            <span>Abgleichen</span>
-          </button>
-          <button type="button" class="btn-action btn-sync" id="btn-open-sync" aria-label="Sync und Notizen öffnen">
-            <span class="sync-dot" id="sync-dot" aria-hidden="true"></span>
-            <span id="sync-label">Sync</span>
-          </button>
+
+        <div class="controls-bar">
+          <!-- Mode Switcher -->
+          <div class="control-group">
+            <span class="control-label">Modus</span>
+            <div class="segmented-control" role="group" aria-label="Modus wählen">
+              <button type="button" id="mode-pricecheck" class="seg-btn active" data-mode="pricecheck" aria-pressed="true">
+                Price-Check
+              </button>
+              <button type="button" id="mode-upgrade" class="seg-btn" data-mode="upgrade" aria-pressed="false">
+                Upgrade finden
+              </button>
+            </div>
+          </div>
+
+          <!-- League Selector -->
+          <div class="control-group control-league">
+            <label for="league-select" class="control-label">League</label>
+            <div class="league-select-wrap">
+              <select id="league-select" class="select-input">
+                <option value="Standard">Standard</option>
+              </select>
+              <input
+                id="league-custom-input"
+                type="text"
+                class="text-input league-custom-input"
+                placeholder="Custom League (z. B. Dawn of the Hunt)"
+                hidden
+              />
+            </div>
+          </div>
+
+          <!-- Buyout Mode Toggle -->
+          <div class="control-group">
+            <span class="control-label">Handelsmodus</span>
+            <div class="segmented-control" role="group" aria-label="Buyout-Modus wählen">
+              <button type="button" id="buyout-available" class="seg-btn active" data-buyout="available" aria-pressed="true">
+                Instant + Whisper
+              </button>
+              <button type="button" id="buyout-securable" class="seg-btn" data-buyout="securable" aria-pressed="false">
+                Nur Instant Buyout
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upgrade Budget Bar (shown only when mode === 'upgrade') -->
+        <div id="upgrade-options-bar" class="upgrade-options-bar" hidden>
+          <div class="upgrade-field">
+            <label for="upgrade-budget-input" class="control-label">Max-Budget</label>
+            <input
+              id="upgrade-budget-input"
+              type="number"
+              min="1"
+              step="1"
+              class="text-input budget-input"
+              placeholder="z. B. 50"
+            />
+          </div>
+
+          <div class="upgrade-field">
+            <span class="control-label">Währung</span>
+            <div class="segmented-control currency-toggle" role="group" aria-label="Budget-Währung">
+              <button type="button" id="currency-exalted" class="seg-btn active" data-currency="exalted" aria-pressed="true">
+                Exalted
+              </button>
+              <button type="button" id="currency-divine" class="seg-btn" data-currency="divine" aria-pressed="false">
+                Divine
+              </button>
+            </div>
+          </div>
+
+          <label class="checkbox-pill" for="upgrade-uncorrupted">
+            <input id="upgrade-uncorrupted" type="checkbox" checked />
+            <span>Nur Uncorrupted</span>
+          </label>
         </div>
       </div>
+    </header>
 
-      <div class="stat-strip" id="stat-strip" aria-label="Aktuelle Charakter-Werte"></div>
+    <main class="app-main">
+      <div class="workspace-grid">
+        <!-- Left / Primary Column: Input + Result -->
+        <div class="primary-col">
+          <!-- GFN Steam-Overlay Input Card -->
+          <section class="card input-card" aria-labelledby="input-card-title">
+            <div class="card-head">
+              <div>
+                <h2 id="input-card-title" class="card-title">Item einfügen (GFN Steam-Overlay)</h2>
+                <p class="card-sub">Im Spiel Item hovern → Ctrl+C → Button tippen oder direkt einfügen</p>
+              </div>
+              <button type="button" id="btn-clear-input" class="btn-ghost btn-sm">Leeren</button>
+            </div>
 
-      <div class="progress-wrap">
-        <div class="progress-meta">
-          <span id="progress-text">0 / 0 Schritte erledigt</span>
-          <span id="progress-pct" class="progress-pct">0 %</span>
+            <button type="button" id="btn-paste-check" class="btn-primary btn-paste-hero">
+              <span aria-hidden="true">📋</span>
+              <span>Aus Zwischenablage einfügen &amp; prüfen</span>
+            </button>
+
+            <label for="item-input" class="sr-only">PoE 2 Item-Text (Ctrl+V)</label>
+            <textarea
+              id="item-input"
+              class="text-input item-textarea mono"
+              rows="5"
+              placeholder="Item Class: Staves&#10;Rarity: Rare&#10;...&#10;(Ctrl+V startet automatisch Parse &amp; Analyse)"
+            ></textarea>
+
+            <div class="input-footer-row">
+              <div class="demo-pills" aria-label="Demo-Items zum Sofort-Test">
+                <span class="demo-label">Demo:</span>
+                <button type="button" class="pill-btn" data-demo="caster-staff">Caster-Stab</button>
+                <button type="button" class="pill-btn" data-demo="rare-boots">Rare Boots</button>
+                <button type="button" class="pill-btn" data-demo="spirit-amulet">Spirit-Amulett</button>
+                <button type="button" class="pill-btn" data-demo="unique-helm">Unique Helm</button>
+              </div>
+
+              <button type="button" id="btn-analyze-manual" class="btn-secondary">
+                Prüfen
+              </button>
+            </div>
+
+            <div id="bundle-status" class="bundle-status" hidden></div>
+          </section>
+
+          <!-- Result Card Container -->
+          <section id="result-section" class="card result-card" aria-live="polite" hidden>
+            <div id="result-content"></div>
+          </section>
+
+          <!-- Empty State (shown before first item check) -->
+          <section id="result-empty" class="card empty-state-card">
+            <div class="empty-icon" aria-hidden="true">⚖️</div>
+            <h2 class="empty-title">Bereit für den nächsten Check</h2>
+            <p class="empty-text">
+              Kopiere ein Item in Path of Exile 2 (englischer Client oder Ctrl+C) und klicke oben auf
+              <strong>„Aus Zwischenablage einfügen &amp; prüfen“</strong> – oder wähle eines der 4 Demo-Items.
+            </p>
+          </section>
         </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
-          <div class="progress-fill" id="progress-fill"></div>
-        </div>
+
+        <!-- Right / Secondary Column: Cloud History & Favorites -->
+        <aside class="sidebar-col" aria-labelledby="history-title">
+          <section class="card history-card">
+            <div class="card-head history-head">
+              <h2 id="history-title" class="card-title">Cloud-Historie</h2>
+              <button type="button" id="btn-refresh-history" class="btn-ghost btn-sm" aria-label="Historie aktualisieren">
+                ↻
+              </button>
+            </div>
+
+            <div class="segmented-control history-tabs" role="tablist" aria-label="Historien-Filter">
+              <button type="button" id="history-tab-all" class="seg-btn active" role="tab" aria-selected="true" data-history-tab="all">
+                Alle (letzte 50)
+              </button>
+              <button type="button" id="history-tab-favorites" class="seg-btn" role="tab" aria-selected="false" data-history-tab="favorites">
+                ★ Favoriten
+              </button>
+            </div>
+
+            <div id="history-list" class="history-list"></div>
+          </section>
+        </aside>
       </div>
-    </div>
-  </header>
+    </main>
+  </div>
 
-  <main class="app-main" id="app-main">
-    <section class="tab-panel active" id="panel-audit" data-panel="audit" role="tabpanel" aria-labelledby="tab-audit"></section>
-    <section class="tab-panel" id="panel-rotation" data-panel="rotation" role="tabpanel" aria-labelledby="tab-rotation" hidden></section>
-    <section class="tab-panel" id="panel-gems" data-panel="gems" role="tabpanel" aria-labelledby="tab-gems" hidden></section>
-    <section class="tab-panel" id="panel-gear" data-panel="gear" role="tabpanel" aria-labelledby="tab-gear" hidden></section>
-    <section class="tab-panel" id="panel-regex" data-panel="regex" role="tabpanel" aria-labelledby="tab-regex" hidden></section>
-  </main>
-
-  <nav class="bottom-nav" role="tablist" aria-label="Bereiche">
-    <button type="button" class="nav-btn active" role="tab" id="tab-audit" aria-selected="true" aria-controls="panel-audit" data-tab="audit">
-      <span class="nav-icon" aria-hidden="true">⚠️</span>
-      <span class="nav-label">Audit</span>
-      <span class="nav-badge" id="badge-audit"></span>
-    </button>
-    <button type="button" class="nav-btn" role="tab" id="tab-rotation" aria-selected="false" aria-controls="panel-rotation" data-tab="rotation">
-      <span class="nav-icon" aria-hidden="true">⚔️</span>
-      <span class="nav-label">Rotation</span>
-      <span class="nav-badge" id="badge-rotation"></span>
-    </button>
-    <button type="button" class="nav-btn" role="tab" id="tab-gems" aria-selected="false" aria-controls="panel-gems" data-tab="gems">
-      <span class="nav-icon" aria-hidden="true">💎</span>
-      <span class="nav-label">Gems</span>
-      <span class="nav-badge" id="badge-gems"></span>
-    </button>
-    <button type="button" class="nav-btn" role="tab" id="tab-gear" aria-selected="false" aria-controls="panel-gear" data-tab="gear">
-      <span class="nav-icon" aria-hidden="true">🛡️</span>
-      <span class="nav-label">Gear</span>
-      <span class="nav-badge" id="badge-gear"></span>
-    </button>
-    <button type="button" class="nav-btn" role="tab" id="tab-regex" aria-selected="false" aria-controls="panel-regex" data-tab="regex">
-      <span class="nav-icon" aria-hidden="true">🔍</span>
-      <span class="nav-label">Regex</span>
-    </button>
-  </nav>
-
-  <!-- PoB2 Auto-Sync Dialog -->
-  <dialog class="modal" id="modal-pob" aria-labelledby="modal-pob-title">
+  <!-- Native Cloud-Tresor Dialog -->
+  <dialog id="modal-vault" class="modal" aria-labelledby="modal-vault-title">
     <form method="dialog" class="modal-header">
       <div>
-        <h2 id="modal-pob-title">🔄 Char-Stand abgleichen (PoB2)</h2>
-        <p class="modal-sub">100 % lokal im Browser – kein Login, kein Scraping</p>
+        <h2 id="modal-vault-title">Cloud-Tresor &amp; Einstellungen</h2>
+        <p class="modal-sub">Supabase Vault · Keine API-Keys oder Historie in localStorage</p>
       </div>
       <button type="submit" class="modal-close" aria-label="Schließen">✕</button>
     </form>
+
     <div class="modal-body">
-      <ol class="sync-steps">
-        <li>
-          Öffne dein Profil auf
-          <a href="https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola" target="_blank" rel="noopener noreferrer" id="pob-profile-link">poe.ninja (Kerpola) ↗</a>
-          und klicke auf <strong>Refresh</strong>.
-        </li>
-        <li>Klicke dort auf <strong>„Import Code for Path of Building“</strong> (Code kopieren).</li>
-        <li>Füge den Code unten ein und tippe auf <strong>„Abgleichen“</strong>.</li>
-      </ol>
-
-      <label for="pob-input" class="field-label">PoB2-Export-Code</label>
-      <textarea id="pob-input" class="text-input mono" rows="4" placeholder="eNrtPWlz20aWn0e_AqWt..."></textarea>
-
-      <div class="modal-actions">
-        <button type="button" class="btn-primary" id="btn-run-pob">Jetzt abgleichen &amp; abhaken</button>
+      <div id="vault-status-banner" class="vault-status-banner">
+        <span id="vault-modal-dot" class="status-dot" aria-hidden="true"></span>
+        <span id="vault-status-text">Prüfe Vault-Status…</span>
       </div>
 
-      <div id="pob-result" class="pob-result" hidden></div>
-    </div>
-  </dialog>
+      <form id="vault-key-form" class="vault-section">
+        <label for="vault-gemini-key" class="field-label">Gemini API-Key (Write-Only)</label>
+        <p class="field-help">
+          Wird verschlüsselt im Supabase Vault abgelegt und danach sofort aus diesem Feld geleert.
+        </p>
+        <div class="vault-key-row">
+          <input
+            id="vault-gemini-key"
+            type="password"
+            class="text-input mono"
+            placeholder="Neuen Gemini-Key eingeben…"
+            autocomplete="new-password"
+          />
+          <button type="submit" id="btn-save-vault-key" class="btn-primary">
+            Im Tresor speichern
+          </button>
+        </div>
+        <div id="vault-feedback" class="alert-box" role="status" hidden></div>
+      </form>
 
-  <!-- Supabase Sync & Notes Dialog -->
-  <dialog class="modal" id="modal-sync" aria-labelledby="modal-sync-title">
-    <form method="dialog" class="modal-header">
-      <div>
-        <h2 id="modal-sync-title">☁️ Geräte-Sync &amp; Notizen</h2>
-        <p class="modal-sub">Synchronisiert Handy, Mac &amp; Steam Deck via Supabase</p>
+      <div class="vault-section">
+        <span class="field-label">Standard Roll-Buffer</span>
+        <div class="pill-group" role="group" aria-label="Standard Roll-Buffer wählen">
+          <button type="button" class="pill-btn vault-buffer-btn" data-default-buffer="10">10%</button>
+          <button type="button" class="pill-btn vault-buffer-btn active" data-default-buffer="15">15%</button>
+          <button type="button" class="pill-btn vault-buffer-btn" data-default-buffer="20">20%</button>
+        </div>
       </div>
-      <button type="submit" class="modal-close" aria-label="Schließen">✕</button>
-    </form>
-    <div class="modal-body">
-      <div class="sync-status-box" id="sync-status-box">
-        <span class="sync-dot" id="sync-modal-dot"></span>
-        <span id="sync-status-text">Offline-Fallback aktiv (localStorage)</span>
+
+      <div class="vault-section">
+        <label class="toggle-row" for="vault-auto-scan">
+          <div>
+            <span class="field-label">Auto-Market-Scan (Stage 2)</span>
+            <p class="field-help">Nach jedem Einfügen automatisch Live-Marktpreise &amp; Price-Fixer prüfen.</p>
+          </div>
+          <input id="vault-auto-scan" type="checkbox" class="toggle-input" />
+        </label>
       </div>
 
-      <label for="sync-key-input" class="field-label">Sync-Code (mind. 6 Zeichen, ohne Login)</label>
-      <div class="sync-key-row">
-        <input id="sync-key-input" type="text" class="text-input mono" minlength="6" maxlength="64" placeholder="kerpola-act3" />
-        <button type="button" class="btn-secondary" id="btn-apply-sync-key">Laden</button>
-      </div>
-
-      <div class="modal-actions-row">
-        <button type="button" class="btn-secondary" id="btn-copy-sync-link">🔗 Sync-Link kopieren</button>
-        <button type="button" class="btn-primary" id="btn-force-sync">☁️ Jetzt syncen</button>
-      </div>
-
-      <label for="notes-input" class="field-label notes-label">Eigene Notizen (z. B. Exalted-Stand, offene Resis)</label>
-      <textarea id="notes-input" class="text-input" rows="4" placeholder="z. B. Akt 3: 4 Exalted übrig, brauche noch Kälte-Resi auf Gürtel..."></textarea>
-
-      <div class="links-footer">
-        <a href="https://youtu.be/XzJ48I2ZVy8" target="_blank" rel="noopener noreferrer">YouTube-Guide ↗</a>
-        <a href="https://mobalytics.gg/poe-2/builds/chaos-dot-lich-starter-deadrabbit" target="_blank" rel="noopener noreferrer">Mobalytics ↗</a>
-        <a href="https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola" target="_blank" rel="noopener noreferrer">poe.ninja ↗</a>
+      <div class="vault-footer">
+        <span id="vault-user-email" class="vault-user-email mono"></span>
+        <button type="button" id="btn-sign-out" class="btn-danger">
+          Ausloggen
+        </button>
       </div>
     </div>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
