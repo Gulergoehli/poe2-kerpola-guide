@@ -100,6 +100,24 @@ export function buildTradeQuery(parsedItem, reducedAnalysis, tradeOptions = {}) 
     };
   }
 
+  // Requirement filter: in leveling mode, cap max level requirement so campaign items compare fairly
+  const phase = String(tradeOptions.phase || reducedAnalysis?.phase || 'endgame').toLowerCase();
+  const reqLevel = Number(parsedItem?.requirements?.level || 0);
+  if (
+    phase === 'leveling' &&
+    reducedAnalysis?.mode !== 'upgrade' &&
+    parsedItem?.rarity !== 'Unique' &&
+    Number.isFinite(reqLevel) &&
+    reqLevel > 0 &&
+    reqLevel <= 64
+  ) {
+    filters.req_filters = {
+      filters: {
+        lvl: { max: Math.min(68, Math.round(reqLevel) + 6) },
+      },
+    };
+  }
+
   // Trade price filter
   const numericMax = Number(effectiveMaxPrice);
   if (effectiveMaxPrice !== null && effectiveMaxPrice !== undefined && Number.isFinite(numericMax) && numericMax > 0) {

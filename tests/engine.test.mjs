@@ -300,3 +300,38 @@ test('7. Outlier filter [1, 1, 10, 11, 12, 12, 14] Ex filters the two 1 Ex price
   assert.ok(summary.quickSell >= 10 && summary.quickSell <= 11.5);
   assert.ok(summary.highEnd >= 12 && summary.highEnd <= 14);
 });
+
+test('8. Leveling vs Endgame phase toggles verdict & max level requirement filter', () => {
+  const text = `Item Class: Boots
+Rarity: Rare
+Strider Treads
+Lace Boots
+--------
+Evasion Rating: 120
+--------
+Requires: Level 42, 40 Dex
+--------
+Item Level: 44
+--------
+20% increased Movement Speed
++58 to maximum Life
++24% to Fire Resistance
++22% to Cold Resistance`;
+
+  const parsed = parseItemText(text, statBundle);
+
+  const levelingReduced = reduceItemMods(parsed, { mode: 'pricecheck', phase: 'leveling' });
+  assert.equal(levelingReduced.phase, 'leveling');
+  assert.ok(
+    levelingReduced.heuristicVerdict === 'valuable' || levelingReduced.heuristicVerdict === 'situational',
+    `Expected leveling verdict valuable/situational, got ${levelingReduced.heuristicVerdict}`
+  );
+  const levelingQuery = buildTradeQuery(parsed, levelingReduced, { league: 'Standard', phase: 'leveling' });
+  assert.equal(levelingQuery.queryPayload.query.filters.req_filters.filters.lvl.max, 48);
+
+  const endgameReduced = reduceItemMods(parsed, { mode: 'pricecheck', phase: 'endgame' });
+  assert.equal(endgameReduced.phase, 'endgame');
+  const endgameQuery = buildTradeQuery(parsed, endgameReduced, { league: 'Standard', phase: 'endgame' });
+  assert.equal(endgameQuery.queryPayload.query.filters.req_filters, undefined);
+});
+

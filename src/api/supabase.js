@@ -86,12 +86,13 @@ export async function saveGeminiKeyToVault(apiKey) {
   return invokeTradeApi({ action: 'vault-key', apiKey: cleaned });
 }
 
-export async function analyzeItemWithAi({ parsedItem, reducedAnalysis, mode, league }) {
+export async function analyzeItemWithAi({ parsedItem, reducedAnalysis, mode, phase, league }) {
   return invokeTradeApi({
     action: 'analyze',
     parsedItem,
     reducedAnalysis,
     mode,
+    phase,
     league,
   });
 }
@@ -110,7 +111,7 @@ export async function runMarketScan({ league, queryPayload, rarity, itemName, ba
 export async function loadUserSettings(userId) {
   const { data, error } = await supabase
     .from('user_settings')
-    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, auto_market_scan, updated_at')
+    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, game_phase, auto_market_scan, updated_at')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -127,7 +128,7 @@ export async function saveUserSettings(userId, partialSettings) {
   const { data, error } = await supabase
     .from('user_settings')
     .upsert(payload, { onConflict: 'user_id' })
-    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, auto_market_scan, updated_at')
+    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, game_phase, auto_market_scan, updated_at')
     .single();
 
   if (error) throw error;

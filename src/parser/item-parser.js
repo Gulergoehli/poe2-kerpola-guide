@@ -436,6 +436,21 @@ export function parseItemText(rawText, statBundle = null) {
       continue;
     }
 
+    // Handle single-line PoE 2 format: "Requires: Level 42, 40 Dex, 40 Int"
+    const singleReqLine = block.find((l) => /^Requires:\s*/i.test(l));
+    if (singleReqLine) {
+      const cleanReq = singleReqLine.replace(AUGMENTED_RE, '');
+      const lvl = cleanReq.match(/Level\s+(\d+)/i);
+      if (lvl) requirements.level = Number(lvl[1]);
+      const str = cleanReq.match(/(\d+)\s*(?:Str|Strength)\b/i);
+      if (str) requirements.str = Number(str[1]);
+      const dex = cleanReq.match(/(\d+)\s*(?:Dex|Dexterity)\b/i);
+      if (dex) requirements.dex = Number(dex[1]);
+      const intel = cleanReq.match(/(\d+)\s*(?:Int|Intelligence)\b/i);
+      if (intel) requirements.int = Number(intel[1]);
+      if (block.length === 1) continue;
+    }
+
     // Check if this is a flavour text block (Unique items put flavour text after mods)
     if (
       rarity === 'Unique' &&

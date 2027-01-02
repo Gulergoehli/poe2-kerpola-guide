@@ -117,9 +117,11 @@ const state = {
     default_buyout_mode: 'available',
     roll_buffer_pct: 15,
     default_mode: 'pricecheck',
+    game_phase: 'leveling',
     auto_market_scan: false,
   },
   mode: 'pricecheck',
+  phase: 'leveling',
   buyoutMode: 'available',
   league: 'Standard',
   useCustomLeague: false,
@@ -161,6 +163,8 @@ function cacheDom() {
     'vault-status-dot',
     'mode-pricecheck',
     'mode-upgrade',
+    'phase-leveling',
+    'phase-endgame',
     'league-select',
     'league-custom-input',
     'buyout-available',
@@ -314,6 +318,14 @@ function syncHeaderControlsUi() {
   dom['mode-upgrade'].setAttribute('aria-pressed', String(isUpgrade));
   dom['upgrade-options-bar'].hidden = !isUpgrade;
 
+  const isLeveling = state.phase !== 'endgame';
+  if (dom['phase-leveling'] && dom['phase-endgame']) {
+    dom['phase-leveling'].classList.toggle('active', isLeveling);
+    dom['phase-leveling'].setAttribute('aria-pressed', String(isLeveling));
+    dom['phase-endgame'].classList.toggle('active', !isLeveling);
+    dom['phase-endgame'].setAttribute('aria-pressed', String(!isLeveling));
+  }
+
   const isSecurable = state.buyoutMode === 'securable';
   dom['buyout-available'].classList.toggle('active', !isSecurable);
   dom['buyout-available'].setAttribute('aria-pressed', String(!isSecurable));
@@ -346,6 +358,7 @@ function recomputeTradeQuery() {
   const tradeOptions = {
     league: state.league || 'Standard',
     buyoutMode: state.buyoutMode || 'available',
+    phase: state.phase || 'leveling',
     maxPrice: state.mode === 'upgrade' && Number.isFinite(maxPriceNum) && maxPriceNum > 0 ? maxPriceNum : null,
     priceCurrency: state.upgradeCurrency || 'exalted',
     uncorruptedOnly: state.mode === 'upgrade' ? Boolean(state.upgradeUncorruptedOnly) : false,
@@ -422,6 +435,7 @@ async function processItemText(rawText, { skipSave = false, triggerAutoScan = tr
   const maxBudgetNum = Number(state.upgradeBudget);
   const reducedAnalysis = reduceItemMods(parsedItem, {
     mode: state.mode,
+    phase: state.phase || 'leveling',
     rollBufferPct: Number(state.settings.roll_buffer_pct ?? 15),
     maxBudget: state.mode === 'upgrade' && Number.isFinite(maxBudgetNum) && maxBudgetNum > 0 ? maxBudgetNum : null,
     budgetCurrency: state.upgradeCurrency || 'exalted',
@@ -467,6 +481,7 @@ async function processItemText(rawText, { skipSave = false, triggerAutoScan = tr
       parsedItem,
       reducedAnalysis,
       mode: state.mode,
+      phase: state.phase || 'leveling',
       league: state.league || 'Standard',
     });
     if (token !== state.activeCheckToken) return;
@@ -593,6 +608,7 @@ async function hydrateAuthenticatedSession(session) {
         if (dbSettings) {
           state.settings = { ...state.settings, ...dbSettings };
           state.mode = dbSettings.default_mode || 'pricecheck';
+          state.phase = dbSettings.game_phase === 'endgame' ? 'endgame' : 'leveling';
           state.buyoutMode = dbSettings.default_buyout_mode === 'securable' ? 'securable' : 'available';
         }
       } catch (err) {
@@ -726,12 +742,30 @@ function bindEvents() {
     updateLiveTradeLinkOnly();
   });
 
-  // GFN Clipboard Button & auto-paste textarea
+  // Game phase switcher (Leveling vs Endgame)
+  const switchPhase = (nextPhase) => {
+    if (state.phase === nextPhase) return;
+    state.phase = nextPhase;
+    syncHeaderControlsUi();
+    persistSettings({ game_phase: nextPhase });
+    showToast(
+      nextPhase === 'leveling'
+        ? '🌱 Leveling-Modus aktiv (Akt 1–6, faire Level-Suche)'
+        : '🔥 Endgame-Modus aktiv (strenger Atlas-Filter)'
+    );
+    if (state.currentRawText) {
+      processItemText(state.currentRawText, { skipSave: true, triggerAutoScan: false });
+    }
+  };
+  dom['phase-leveling']?.addEventListener('click', () => switchPhase('leveling'));
+  dom['phase-endgame']?.addEventListener('click', () => switchPhase('endgame'));
+
+  // GFN Clipboard Button & Global Ctrl+V Auto-Paste
   dom['btn-paste-check'].addEventListener('click', async () => {
     try {
       if (!navigator.clipboard?.readText) {
-        dom['item-input'].focus();
-        showToast('Bitte Ctrl+V direkt ins Textfeld drücken.');
+        dom['item-input'].focus({ preventScroll: true });
+        showToast('Steam-Browser blockiert den Button – drücke einfach überall Strg+V (oder Rechtsklick → Einfügen).');
         return;
       }
       const text = await navigator.clipboard.readText();
@@ -742,18 +776,27 @@ function bindEvents() {
       dom['item-input'].value = text;
       await processItemText(text);
     } catch {
-      dom['item-input'].focus();
-      showToast('Clipboard-Zugriff blockiert – bitte Ctrl+V ins Textfeld drücken.');
+      dom['item-input'].focus({ preventScroll: true });
+      showToast('Steam-Browser blockiert den Button – drücke einfach überall Strg+V (oder Rechtsklick → Einfügen).');
     }
   });
 
-  dom['item-input'].addEventListener('paste', () => {
-    setTimeout(() => {
-      const text = dom['item-input'].value;
-      if (text && text.trim()) {
-        processItemText(text);
-      }
-    }, 20);
+  window.addEventListener('paste', (event) => {
+    if (!state.session || dom['modal-vault']?.open) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT') return;
+    const text = event.clipboardData?.getData('text') || '';
+    if (!text.trim()) return;
+    event.preventDefault();
+    dom['item-input'].value = text;
+    processItemText(text);
+  });
+
+  window.addEventListener('focus', () => {
+    if (!state.session || dom['modal-vault']?.open) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA') return;
+    dom['item-input']?.focus({ preventScroll: true });
   });
 
   dom['btn-analyze-manual'].addEventListener('click', () => {
@@ -791,6 +834,7 @@ function bindEvents() {
       const maxBudgetNum = Number(state.upgradeBudget);
       state.reducedAnalysis = reduceItemMods(state.parsedItem, {
         mode: state.mode,
+        phase: state.phase || 'leveling',
         rollBufferPct: pct,
         maxBudget: state.mode === 'upgrade' && Number.isFinite(maxBudgetNum) && maxBudgetNum > 0 ? maxBudgetNum : null,
         budgetCurrency: state.upgradeCurrency || 'exalted',

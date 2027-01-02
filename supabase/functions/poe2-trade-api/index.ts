@@ -722,6 +722,7 @@ Deno.serve(async (req: Request) => {
     const parsedItem = (body.parsedItem ?? null) as Record<string, unknown> | null;
     const reducedAnalysis = (body.reducedAnalysis ?? null) as Record<string, unknown> | null;
     const mode = body.mode === "upgrade" ? "upgrade" : "pricecheck";
+    const phase = body.phase === "endgame" ? "endgame" : "leveling";
 
     const heuristicVerdict =
       typeof reducedAnalysis?.heuristicVerdict === "string" &&
@@ -767,6 +768,7 @@ Deno.serve(async (req: Request) => {
 
     const compactSummary = {
       mode,
+      phase,
       item: parsedItem
         ? {
             rarity: parsedItem.rarity,
@@ -775,6 +777,7 @@ Deno.serve(async (req: Request) => {
             name: parsedItem.name,
             baseType: parsedItem.baseType,
             itemLevel: parsedItem.itemLevel,
+            requirements: parsedItem.requirements,
             weapon: parsedItem.weapon,
             defense: parsedItem.defense,
             flags: parsedItem.flags,
@@ -808,10 +811,17 @@ Deno.serve(async (req: Request) => {
     };
 
     const systemInstruction =
-      "Du bist ein Path of Exile 2 (Patch 1.0) Trade-Experte. " +
-      "Antworte auf Deutsch in maximal 2 kurzen, klaren Sätzen und behalte englische Mod-Namen bei. " +
-      "Prüfe klassenübergreifende Meta-Synergien (nicht nur die eigene Klasse). " +
-      "Bewerte den Handelswert realistisch als valuable, situational, craft_base, vendor oder upgrade_target.";
+      phase === "leveling"
+        ? "Du bist ein Path of Exile 2 (Patch 1.0) Trade-Experte. " +
+          "Der Spieler befindet sich in der Kampagne / Leveling-Phase (Akt 1–6) und möchte lernen, gute Leveling-Items realistisch für 1–5 Exalted zu handeln. " +
+          "Bewerte das Item RELATIV zu seinem Level-Requirement / Item-Level (nicht nach Endgame-T15-Maßstab!). " +
+          "Starke Leveling-Kombis (z. B. 20–25% Movement Speed + Leben/Resis, +1/+2/+3 Caster-Skills, Spirit, solide DPS fürs Level) sind valuable oder situational. " +
+          "Echter Müll ohne klare Synergie oder mit sehr schwachen Rolls bleibt ehrlich vendor. " +
+          "Antworte auf Deutsch in maximal 2 kurzen, klaren Sätzen und behalte englische Mod-Namen bei."
+        : "Du bist ein strenger Path of Exile 2 (Patch 1.0) Endgame-Trade-Experte (Atlas/Maps). " +
+          "Bewerte strikt nach Endgame-Maßstab (hohes iLvl, starke Tiers, echte Markt-Nachfrage ab mehreren Exalted/Divine); schwache oder Low-Level-Items sind konsequent vendor. " +
+          "Prüfe klassenübergreifende Meta-Synergien. " +
+          "Antworte auf Deutsch in maximal 2 kurzen, klaren Sätzen und behalte englische Mod-Namen bei.";
 
     try {
       const geminiRes = await fetch(GEMINI_INTERACTIONS_URL, {

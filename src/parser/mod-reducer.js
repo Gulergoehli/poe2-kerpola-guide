@@ -221,9 +221,10 @@ function applyMinValue(rollValue, ref, mode, rollBufferPct) {
   return Math.floor(val * (1 - rollBufferPct / 100));
 }
 
-function buildEquipmentFilters(parsedItem, mode, rollBufferPct) {
+function buildEquipmentFilters(parsedItem, mode, rollBufferPct, phase = 'leveling') {
   const filters = [];
   const cat = parsedItem.tradeCategory || '';
+  const isLeveling = phase === 'leveling';
 
   const applyEqMin = (val) => {
     if (mode === 'upgrade') return Math.ceil(val * 1.05);
@@ -233,7 +234,9 @@ function buildEquipmentFilters(parsedItem, mode, rollBufferPct) {
   if (parsedItem.weapon) {
     const { pdps, edps } = parsedItem.weapon;
     const isMartial = MARTIAL_WEAPONS.has(cat);
-    if (pdps > 0 && (isMartial || pdps >= 150)) {
+    const nonMartialPdpsMin = isLeveling ? 90 : 150;
+    const edpsMin = isLeveling ? 90 : 100;
+    if (pdps > 0 && (isMartial || pdps >= nonMartialPdpsMin)) {
       filters.push({
         key: 'pdps',
         label: 'Physical DPS',
@@ -242,7 +245,7 @@ function buildEquipmentFilters(parsedItem, mode, rollBufferPct) {
         enabled: true,
       });
     }
-    if (edps > 0 && (edps >= 100 || (isMartial && edps >= pdps * 0.6))) {
+    if (edps > 0 && (edps >= edpsMin || (isMartial && edps >= pdps * 0.6))) {
       filters.push({
         key: 'edps',
         label: 'Elemental DPS',
@@ -257,8 +260,12 @@ function buildEquipmentFilters(parsedItem, mode, rollBufferPct) {
     const { es, armour, evasion } = parsedItem.defense;
     const isChest = cat === 'armour.chest';
     const isFocusOrHelm = cat === 'armour.focus' || cat === 'armour.helmet';
-    const esThreshold = isChest ? 250 : isFocusOrHelm ? 150 : 90;
-    const armThreshold = isChest ? 600 : 250;
+    const esThreshold = isLeveling
+      ? (isChest ? 160 : isFocusOrHelm ? 90 : 55)
+      : (isChest ? 250 : isFocusOrHelm ? 150 : 90);
+    const armThreshold = isLeveling
+      ? (isChest ? 350 : 150)
+      : (isChest ? 600 : 250);
 
     if (es >= esThreshold) {
       filters.push({
@@ -292,7 +299,7 @@ function buildEquipmentFilters(parsedItem, mode, rollBufferPct) {
   return filters;
 }
 
-function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode) {
+function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode, phase = 'leveling') {
   if (mode === 'upgrade') {
     return {
       heuristicVerdict: 'upgrade_target',
@@ -312,6 +319,42 @@ function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode)
   const enabledEq = equipmentFilters.filter((f) => f.enabled);
   const maxScore = enabledStats.reduce((m, f) => Math.max(m, f.weightScore), 0);
   const hasSkillLevel = enabledStats.some((f) => f.reasonTag === 'skill_levels');
+  const isLeveling = phase === 'leveling';
+
+  if (isLeveling) {
+    const hasLevelingMs = enabledStats.some((f) => f.reasonTag === 'movement_speed' && f.rollValue >= 20);
+    const hasLevelingDps = enabledEq.some((f) => (f.key === 'pdps' || f.key === 'edps') && f.value >= 120);
+    const hasLevelingEleRes = enabledStats.some((f) => f.reasonTag === 'pseudo_ele_res' && f.rollValue >= 55);
+    const hasLevelingSpirit = enabledStats.some((f) => /spirit/i.test(f.label || '') && f.rollValue >= 25);
+
+    if (
+      hasSkillLevel ||
+      hasLevelingMs ||
+      hasLevelingDps ||
+      hasLevelingEleRes ||
+      hasLevelingSpirit ||
+      (enabledStats.length >= 2 && maxScore >= 60)
+    ) {
+      const driverLabels = enabledStats.slice(0, 3).map((f) => f.label).join(', ');
+      return {
+        heuristicVerdict: 'valuable',
+        heuristicExplanationDe: `Starkes Leveling-Item (${driverLabels || 'solide Basis-DPS'}) — im Leveling-Bereich oft für 1–5 Exalted verkaufbar.`,
+      };
+    }
+
+    if ((enabledStats.length >= 2 && maxScore >= 38) || (enabledStats.length >= 1 && maxScore >= 52)) {
+      return {
+        heuristicVerdict: 'situational',
+        heuristicExplanationDe: 'Brauchbare Leveling-Stats für Kampagnen-Chars. Kurz auf den Marktpreis für dieses Level-Limit prüfen (oft 1–2 Exalted).',
+      };
+    }
+
+    return {
+      heuristicVerdict: 'vendor',
+      heuristicExplanationDe: 'Auch für die Leveling-Phase zu schwach oder ohne klare Synergie — kannst du bedenkenlos zerlegen/verkaufen.',
+    };
+  }
+
   const hasHighMs = enabledStats.some((f) => f.reasonTag === 'movement_speed' && f.rollValue >= 25);
   const hasPdps = enabledEq.some((f) => f.key === 'pdps' && f.value >= 250);
 
@@ -349,6 +392,7 @@ function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode)
  * @param {object} parsedItem - Output of parseItemText()
  * @param {object} options
  * @param {'pricecheck'|'upgrade'} [options.mode='pricecheck']
+ * @param {'leveling'|'endgame'} [options.phase='leveling']
  * @param {number} [options.rollBufferPct=15]
  * @param {number|null} [options.maxBudget=null]
  * @param {'exalted'|'divine'|'chaos'} [options.budgetCurrency='exalted']
@@ -356,6 +400,7 @@ function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode)
  */
 export function reduceItemMods(parsedItem, options = {}) {
   const mode = options.mode === 'upgrade' ? 'upgrade' : 'pricecheck';
+  const phase = options.phase === 'endgame' ? 'endgame' : 'leveling';
   const rollBufferPct = Number.isFinite(Number(options.rollBufferPct))
     ? Math.max(0, Math.min(40, Number(options.rollBufferPct)))
     : 15;
@@ -388,9 +433,10 @@ export function reduceItemMods(parsedItem, options = {}) {
         };
       });
 
-    const verdict = deriveHeuristicVerdict(parsedItem, statFilters, [], mode);
+    const verdict = deriveHeuristicVerdict(parsedItem, statFilters, [], mode, phase);
     return {
       mode,
+      phase,
       rollBufferPct,
       maxBudget,
       budgetCurrency,
@@ -401,7 +447,7 @@ export function reduceItemMods(parsedItem, options = {}) {
     };
   }
 
-  const equipmentFilters = buildEquipmentFilters(parsedItem, mode, rollBufferPct);
+  const equipmentFilters = buildEquipmentFilters(parsedItem, mode, rollBufferPct, phase);
   const pdpsActive = equipmentFilters.some((f) => f.key === 'pdps' && f.enabled);
 
   // Sum elemental resistances to decide if pseudo_total_elemental_resistance should be created
@@ -496,10 +542,11 @@ export function reduceItemMods(parsedItem, options = {}) {
     enabledCount += 1;
   }
 
-  const verdict = deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode);
+  const verdict = deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode, phase);
 
   return {
     mode,
+    phase,
     rollBufferPct,
     maxBudget,
     budgetCurrency,
