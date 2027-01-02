@@ -161,6 +161,9 @@ const state = {
   historyTab: 'all',
   historyItems: [],
   activeCheckToken: 0,
+  mobileTab: 'check',
+  mobileFiltersOpen: false,
+  deferredInstallPrompt: null,
 };
 
 const dom = {};
@@ -179,6 +182,15 @@ function cacheDom() {
     'auth-submit-btn',
     'app-shell',
     'rate-badge',
+    'btn-install-pwa',
+    'btn-toggle-mobile-filters',
+    'header-controls-drawer',
+    'mobile-mode-pricecheck',
+    'mobile-mode-upgrade',
+    'mobile-filter-summary',
+    'mobile-gear-empty',
+    'btn-mobile-load-char',
+    'mobile-tab-bar',
     'btn-open-character',
     'header-char-label',
     'btn-open-vault',
@@ -356,6 +368,19 @@ function syncHeaderControlsUi() {
   dom['mode-pricecheck'].setAttribute('aria-pressed', String(!isUpgrade));
   dom['mode-upgrade'].classList.toggle('active', isUpgrade);
   dom['mode-upgrade'].setAttribute('aria-pressed', String(isUpgrade));
+  if (dom['mobile-mode-pricecheck'] && dom['mobile-mode-upgrade']) {
+    dom['mobile-mode-pricecheck'].classList.toggle('active', !isUpgrade);
+    dom['mobile-mode-pricecheck'].setAttribute('aria-pressed', String(!isUpgrade));
+    dom['mobile-mode-upgrade'].classList.toggle('active', isUpgrade);
+    dom['mobile-mode-upgrade'].setAttribute('aria-pressed', String(isUpgrade));
+  }
+  if (dom['mobile-filter-summary']) {
+    const phaseIcon = state.phase === 'endgame' ? '🔥' : '🌱';
+    const budgetSuffix = isUpgrade && state.upgradeBudget
+      ? ` · ≤${state.upgradeBudget} ${state.upgradeCurrency === 'divine' ? 'Div' : 'Ex'}`
+      : '';
+    dom['mobile-filter-summary'].textContent = `${phaseIcon} ${state.league || 'Standard'}${budgetSuffix}`;
+  }
   dom['upgrade-options-bar'].hidden = !isUpgrade;
 
   const isLeveling = state.phase !== 'endgame';
@@ -417,6 +442,27 @@ function buildCharacterContext() {
   };
 }
 
+function isMobileViewport() {
+  return window.matchMedia('(max-width: 900px)').matches;
+}
+
+function setMobileTab(tab) {
+  const validTab = tab === 'gear' || tab === 'history' ? tab : 'check';
+  state.mobileTab = validTab;
+  if (dom['app-shell']) dom['app-shell'].dataset.mobileTab = validTab;
+  if (dom['mobile-tab-bar']) {
+    dom['mobile-tab-bar'].querySelectorAll('[data-mobile-tab]').forEach((btn) => {
+      const isActive = btn.dataset.mobileTab === validTab;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+  }
+  renderCharacterSection();
+  if (isMobileViewport()) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+
 function renderCharacterSection() {
   const profile = state.characterProfile;
   if (dom['header-char-label']) {
@@ -424,15 +470,19 @@ function renderCharacterSection() {
       ? `${profile.character_name || 'Char'} · Lvl ${profile.level}`
       : 'Charakter laden';
   }
+  if (dom['mobile-gear-empty']) {
+    dom['mobile-gear-empty'].hidden = Boolean(profile);
+  }
   if (!dom['character-card'] || !dom['character-content']) return;
   if (!profile) {
     dom['character-card'].hidden = true;
     dom['character-content'].innerHTML = '';
     return;
   }
+  const isMobileGearTab = state.mobileTab === 'gear' && isMobileViewport();
   dom['character-card'].hidden = false;
   dom['character-content'].innerHTML = renderCharacterCard(profile, {
-    collapsed: state.characterCollapsed,
+    collapsed: isMobileGearTab ? false : state.characterCollapsed,
     activeSlot: state.activeCharacterSlot,
   });
 }
@@ -936,18 +986,51 @@ function bindEvents() {
     }
   });
 
-  // Mode switcher
-  dom['mode-pricecheck'].addEventListener('click', () => {
-    state.mode = 'pricecheck';
+  // Mode switcher (desktop + mobile quick bar)
+  const switchMode = (nextMode) => {
+    state.mode = nextMode;
     syncHeaderControlsUi();
-    persistSettings({ default_mode: 'pricecheck' });
+    persistSettings({ default_mode: nextMode });
     if (state.currentRawText) processItemText(state.currentRawText, { skipSave: true, triggerAutoScan: false });
+  };
+  dom['mode-pricecheck'].addEventListener('click', () => switchMode('pricecheck'));
+  dom['mode-upgrade'].addEventListener('click', () => switchMode('upgrade'));
+  dom['mobile-mode-pricecheck']?.addEventListener('click', () => switchMode('pricecheck'));
+  dom['mobile-mode-upgrade']?.addEventListener('click', () => switchMode('upgrade'));
+
+  // Mobile collapsible filter drawer
+  const toggleMobileFilters = () => {
+    state.mobileFiltersOpen = !state.mobileFiltersOpen;
+    dom['header-controls-drawer']?.classList.toggle('is-open', state.mobileFiltersOpen);
+    dom['btn-toggle-mobile-filters']?.setAttribute('aria-expanded', String(state.mobileFiltersOpen));
+  };
+  dom['btn-toggle-mobile-filters']?.addEventListener('click', toggleMobileFilters);
+  dom['mobile-filter-summary']?.addEventListener('click', toggleMobileFilters);
+
+  // Mobile bottom tab bar
+  dom['mobile-tab-bar']?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-mobile-tab]');
+    if (!btn) return;
+    setMobileTab(btn.dataset.mobileTab);
   });
-  dom['mode-upgrade'].addEventListener('click', () => {
-    state.mode = 'upgrade';
-    syncHeaderControlsUi();
-    persistSettings({ default_mode: 'upgrade' });
-    if (state.currentRawText) processItemText(state.currentRawText, { skipSave: true, triggerAutoScan: false });
+
+  // Mobile gear empty CTA
+  dom['btn-mobile-load-char']?.addEventListener('click', () => {
+    syncCharacterModalInputs();
+    dom['modal-character']?.showModal();
+  });
+
+  // PWA install button
+  dom['btn-install-pwa']?.addEventListener('click', async () => {
+    const promptEvent = state.deferredInstallPrompt;
+    if (!promptEvent) return;
+    try {
+      promptEvent.prompt();
+      await promptEvent.userChoice;
+    } finally {
+      state.deferredInstallPrompt = null;
+      dom['btn-install-pwa'].hidden = true;
+    }
   });
 
   // League selector
@@ -1246,6 +1329,7 @@ function bindEvents() {
       syncHeaderControlsUi();
       renderCharacterSection();
       dom['item-input'].value = slot.rawText;
+      if (isMobileViewport()) setMobileTab('check');
       await processItemText(slot.rawText, { skipSave: true, triggerAutoScan: false });
       dom['result-section']?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
@@ -1383,6 +1467,7 @@ function bindEvents() {
         state.mode = row.mode;
         syncHeaderControlsUi();
       }
+      if (isMobileViewport()) setMobileTab('check');
       await processItemText(row.raw_item_text || '', { skipSave: true, triggerAutoScan: false });
       state.currentCheckId = row.id;
       if (row.ai_verdict || row.ai_explanation) {
@@ -1492,8 +1577,27 @@ function bindEvents() {
 
 async function init() {
   cacheDom();
+  if (dom['app-shell']) dom['app-shell'].dataset.mobileTab = state.mobileTab;
   setAuthMode('login');
   bindEvents();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('SW registration failed:', err);
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    state.deferredInstallPrompt = event;
+    if (dom['btn-install-pwa']) dom['btn-install-pwa'].hidden = false;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    state.deferredInstallPrompt = null;
+    if (dom['btn-install-pwa']) dom['btn-install-pwa'].hidden = true;
+    showToast('📲 App wurde installiert!');
+  });
 
   onAuthStateChange(async (_event, session) => {
     if (session?.user) {
