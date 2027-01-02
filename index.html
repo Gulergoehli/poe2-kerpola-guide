@@ -86,6 +86,10 @@
           </div>
 
           <div class="header-right-actions">
+            <button type="button" id="btn-open-character" class="btn-vault btn-char-chip" aria-haspopup="dialog" aria-controls="modal-character">
+              <span aria-hidden="true">🧙</span>
+              <span id="header-char-label">Charakter laden</span>
+            </button>
             <button type="button" id="btn-open-vault" class="btn-vault" aria-haspopup="dialog" aria-controls="modal-vault">
               <span id="vault-status-dot" class="status-dot" aria-hidden="true"></span>
               <span>Cloud-Tresor</span>
@@ -161,7 +165,7 @@
               min="1"
               step="1"
               class="text-input budget-input"
-              placeholder="z. B. 50"
+              placeholder="z. B. 5"
             />
           </div>
 
@@ -177,6 +181,29 @@
             </div>
           </div>
 
+          <div class="upgrade-field">
+            <label for="upgrade-max-level-input" class="control-label">Max-Level</label>
+            <input
+              id="upgrade-max-level-input"
+              type="number"
+              min="1"
+              max="100"
+              step="1"
+              class="text-input level-input"
+              placeholder="Auto"
+            />
+          </div>
+
+          <div class="upgrade-field">
+            <span class="control-label">Fokus</span>
+            <div id="upgrade-focus-group" class="segmented-control focus-toggle" role="group" aria-label="Upgrade-Fokus">
+              <button type="button" class="seg-btn active" data-focus="auto" aria-pressed="true">⚡ Smart</button>
+              <button type="button" class="seg-btn" data-focus="resist" aria-pressed="false">🛡️ Resis</button>
+              <button type="button" class="seg-btn" data-focus="ehp" aria-pressed="false">❤️ Life/ES</button>
+              <button type="button" class="seg-btn" data-focus="damage" aria-pressed="false">⚔️ DPS</button>
+            </div>
+          </div>
+
           <label class="checkbox-pill" for="upgrade-uncorrupted">
             <input id="upgrade-uncorrupted" type="checkbox" checked />
             <span>Nur Uncorrupted</span>
@@ -187,8 +214,13 @@
 
     <main class="app-main">
       <div class="workspace-grid">
-        <!-- Left / Primary Column: Input + Result -->
+        <!-- Left / Primary Column: Character + Input + Result -->
         <div class="primary-col">
+          <!-- Collapsible Character & Equipped Gear Card -->
+          <section id="character-card" class="card character-card" aria-label="Mein Charakter und Ausrüstung" hidden>
+            <div id="character-content"></div>
+          </section>
+
           <!-- GFN Steam-Overlay Input Card -->
           <section class="card input-card" aria-labelledby="input-card-title">
             <div class="card-head">
@@ -332,6 +364,90 @@
           Ausloggen
         </button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Native Character Import & Sync Dialog -->
+  <dialog id="modal-character" class="modal" aria-labelledby="modal-character-title">
+    <form method="dialog" class="modal-header">
+      <div>
+        <h2 id="modal-character-title">🧙 Mein Charakter &amp; Gear</h2>
+        <p class="modal-sub">Synced in Supabase · Automatische Resi-Priorisierung &amp; Max-Level in Upgrade-Suchen</p>
+      </div>
+      <button type="submit" class="modal-close" aria-label="Schließen">✕</button>
+    </form>
+
+    <div class="modal-body">
+      <div class="vault-section">
+        <label for="char-ninja-url" class="field-label">poe.ninja Charakter-URL (Shortcut)</label>
+        <div class="vault-key-row">
+          <input
+            id="char-ninja-url"
+            type="url"
+            class="text-input"
+            value="https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola"
+            placeholder="https://poe.ninja/poe2/profile/..."
+          />
+          <a id="btn-open-poe-ninja" class="btn-secondary" href="https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola" target="poe2_ninja">
+            poe.ninja ↗
+          </a>
+        </div>
+        <p class="field-help">
+          Auf poe.ninja <strong>„Copy PoB Code“</strong> klicken → hier einfügen (oder einfach irgendwo in der App <strong>Strg+V</strong> drücken!).
+        </p>
+      </div>
+
+      <form id="char-import-form" class="vault-section">
+        <label for="char-pob-input" class="field-label">PoB2 Export-Code, pobb.in-Link oder XML</label>
+        <textarea
+          id="char-pob-input"
+          class="text-input mono"
+          rows="4"
+          placeholder="eNrt... oder https://pobb.in/..."
+        ></textarea>
+        <div class="char-import-actions">
+          <button type="submit" id="btn-import-pob" class="btn-primary">
+            Importieren &amp; in Cloud speichern
+          </button>
+          <button type="button" id="btn-load-kerpola-starter" class="btn-secondary">
+            Kerpola Starter-Profil laden
+          </button>
+        </div>
+        <div id="char-import-feedback" class="alert-box" role="status" hidden></div>
+      </form>
+
+      <form id="char-quick-edit-form" class="vault-section">
+        <span class="field-label">Schnell-Anpassung (Level &amp; Resistenzen)</span>
+        <div class="char-quick-grid">
+          <label class="quick-field">
+            <span>Name</span>
+            <input id="char-edit-name" type="text" class="text-input" placeholder="Kerpola" />
+          </label>
+          <label class="quick-field">
+            <span>Level</span>
+            <input id="char-edit-level" type="number" min="1" max="100" class="text-input" />
+          </label>
+          <label class="quick-field">
+            <span>🔥 Fire %</span>
+            <input id="char-edit-fire" type="number" min="-100" max="150" class="text-input" />
+          </label>
+          <label class="quick-field">
+            <span>❄️ Cold %</span>
+            <input id="char-edit-cold" type="number" min="-100" max="150" class="text-input" />
+          </label>
+          <label class="quick-field">
+            <span>⚡ Light %</span>
+            <input id="char-edit-lightning" type="number" min="-100" max="150" class="text-input" />
+          </label>
+          <label class="quick-field">
+            <span>☠️ Chaos %</span>
+            <input id="char-edit-chaos" type="number" min="-100" max="150" class="text-input" />
+          </label>
+        </div>
+        <div class="char-import-actions">
+          <button type="submit" class="btn-secondary">Werte speichern</button>
+        </div>
+      </form>
     </div>
   </dialog>
 

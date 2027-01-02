@@ -86,7 +86,7 @@ export async function saveGeminiKeyToVault(apiKey) {
   return invokeTradeApi({ action: 'vault-key', apiKey: cleaned });
 }
 
-export async function analyzeItemWithAi({ parsedItem, reducedAnalysis, mode, phase, league }) {
+export async function analyzeItemWithAi({ parsedItem, reducedAnalysis, mode, phase, league, characterContext }) {
   return invokeTradeApi({
     action: 'analyze',
     parsedItem,
@@ -94,6 +94,14 @@ export async function analyzeItemWithAi({ parsedItem, reducedAnalysis, mode, pha
     mode,
     phase,
     league,
+    ...(characterContext ? { characterContext } : {}),
+  });
+}
+
+export async function fetchPobFromUrl(url) {
+  return invokeTradeApi({
+    action: 'fetch-pob-url',
+    url: String(url || '').trim(),
   });
 }
 
@@ -111,7 +119,7 @@ export async function runMarketScan({ league, queryPayload, rarity, itemName, ba
 export async function loadUserSettings(userId) {
   const { data, error } = await supabase
     .from('user_settings')
-    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, game_phase, auto_market_scan, updated_at')
+    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, game_phase, default_upgrade_budget, auto_market_scan, updated_at')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -128,7 +136,43 @@ export async function saveUserSettings(userId, partialSettings) {
   const { data, error } = await supabase
     .from('user_settings')
     .upsert(payload, { onConflict: 'user_id' })
-    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, game_phase, auto_market_scan, updated_at')
+    .select('user_id, selected_league, default_buyout_mode, roll_buffer_pct, default_mode, game_phase, default_upgrade_budget, auto_market_scan, updated_at')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function loadCharacterProfile(userId) {
+  const { data, error } = await supabase
+    .from('character_profiles')
+    .select('user_id, character_name, league, class_name, ascendancy_name, level, stats, skills, equipment, poe_ninja_url, updated_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function saveCharacterProfile(userId, profile) {
+  const payload = {
+    user_id: userId,
+    character_name: String(profile.character_name || 'Kerpola').trim() || 'Charakter',
+    league: String(profile.league || 'Conquerors of Wraeclast').trim() || 'Standard',
+    class_name: profile.class_name || null,
+    ascendancy_name: profile.ascendancy_name || null,
+    level: Math.max(1, Math.min(100, Math.round(Number(profile.level) || 1))),
+    stats: profile.stats && typeof profile.stats === 'object' ? profile.stats : {},
+    skills: Array.isArray(profile.skills) ? profile.skills : [],
+    equipment: profile.equipment && typeof profile.equipment === 'object' ? profile.equipment : {},
+    poe_ninja_url: profile.poe_ninja_url || null,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from('character_profiles')
+    .upsert(payload, { onConflict: 'user_id' })
+    .select('user_id, character_name, league, class_name, ascendancy_name, level, stats, skills, equipment, poe_ninja_url, updated_at')
     .single();
 
   if (error) throw error;

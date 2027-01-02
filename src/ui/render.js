@@ -201,7 +201,10 @@ function renderMarketBox(marketScan, marketLoading, marketError, divineToExalted
   if (typeof marketScan.totalMatches === 'number') {
     badges.push(`<span class="info-badge">${escapeHtml(marketScan.totalMatches)} Treffer gesamt</span>`);
   }
-  if (filteredOutliers > 0) {
+  const isWeightedSort = Boolean(marketScan.isWeightedSort);
+  if (isWeightedSort) {
+    badges.push('<span class="info-badge info-badge-emerald">⚡ Nach Upgrade-Score sortiert</span>');
+  } else if (filteredOutliers > 0) {
     badges.push(
       `<span class="info-badge info-badge-amber">🛡️ ${escapeHtml(filteredOutliers)} Price-Fixer herausgefiltert</span>`,
     );
@@ -210,13 +213,13 @@ function renderMarketBox(marketScan, marketLoading, marketError, divineToExalted
   }
 
   const shortLinkHtml = marketScan.shortTradeUrl
-    ? `<a class="btn-secondary" href="${escapeHtml(marketScan.shortTradeUrl)}" target="_blank" rel="noopener noreferrer">Kurze Live-Suche öffnen ↗</a>`
+    ? `<a class="btn-secondary market-short-link" href="${escapeHtml(marketScan.shortTradeUrl)}" target="poe2_trade">Kurze Live-Suche öffnen ↗</a>`
     : '';
 
   const listingsHtml = listings.length
     ? `
-      <details class="listings-details">
-        <summary>Vergleichbare Listings anzeigen (${escapeHtml(listings.length)})</summary>
+      <details class="listings-details" ${isWeightedSort ? 'open' : ''}>
+        <summary>${isWeightedSort ? 'Top-Upgrades nach Score' : 'Vergleichbare Listings anzeigen'} (${escapeHtml(listings.length)})</summary>
         <div class="listings-table">
           ${listings
             .map((item) => {
@@ -224,11 +227,16 @@ function renderMarketBox(marketScan, marketLoading, marketError, divineToExalted
               const priceLabel = formatCurrencyAmount(item.priceAmount ?? item.amount ?? item.exaltedPrice, item.currency || 'exalted');
               const buyout = item.buyoutType || item.listingType || '';
               const age = formatRelativeTime(item.indexedAt);
+              const scoreVal = Number(item.weightedSum);
+              const scoreBadge = Number.isFinite(scoreVal) && scoreVal > 0
+                ? `<span class="listing-score-pill">Score ${escapeHtml(Math.round(scoreVal * 10) / 10)}</span>`
+                : '';
               const modsPreview = Array.isArray(item.mods) ? item.mods.slice(0, 3).join(' · ') : '';
               return `
                 <div class="listing-row ${isOutlier ? 'is-outlier' : ''}">
                   <div>
                     <span class="listing-price">${escapeHtml(priceLabel)}</span>
+                    ${scoreBadge}
                     ${buyout ? `<span class="listing-meta"> · ${escapeHtml(buyout)}</span>` : ''}
                     ${isOutlier ? '<span class="listing-meta"> · Price-Fixer</span>' : ''}
                   </div>
@@ -309,6 +317,27 @@ export function renderResultCard({
   const directUrl = tradeResult?.directUrl || '#';
   const modeLabel = currentMode === 'upgrade' ? 'Upgrade-Suche auf PoE-2-Trade öffnen' : 'Auf PoE-2-Trade öffnen (Vorbefüllte Suche)';
 
+  const weightFilters = Array.isArray(reducedAnalysis?.upgradeWeightFilters)
+    ? reducedAnalysis.upgradeWeightFilters
+    : [];
+  const upgradeSummaryHtml =
+    currentMode === 'upgrade' && weightFilters.length > 0
+      ? `
+        <div class="upgrade-weight-box">
+          <div class="upgrade-weight-head">
+            <span class="upgrade-weight-title">⚡ Gewichtete Upgrade-Suche (ab Score ${escapeHtml(reducedAnalysis.minWeightScore)})</span>
+            ${reducedAnalysis.maxLevel ? `<span class="info-badge">Max-Lvl ${escapeHtml(reducedAnalysis.maxLevel)}</span>` : ''}
+            ${Number.isFinite(Number(reducedAnalysis.currentWeightedScore)) ? `<span class="info-badge">Aktuell: ${escapeHtml(reducedAnalysis.currentWeightedScore)}</span>` : ''}
+          </div>
+          <div class="upgrade-weight-pills">
+            ${weightFilters
+              .map((w) => `<span class="weight-pill">${escapeHtml(w.label.replace(/^#(%?)\s+/, '$1 '))} <strong>×${escapeHtml(w.weight)}</strong></span>`)
+              .join('')}
+          </div>
+        </div>
+      `
+      : '';
+
   return `
     <div class="result-header">
       <div class="item-title-block">
@@ -335,9 +364,11 @@ export function renderResultCard({
       ${archetypeHtml}
     </div>
 
+    ${upgradeSummaryHtml}
+
     <div class="mods-section">
       <div class="section-row-head">
-        <h3 class="section-heading">Mod-Reduktion &amp; Filter</h3>
+        <h3 class="section-heading">${currentMode === 'upgrade' ? 'Optionale Pflicht-Filter (AND)' : 'Mod-Reduktion &amp; Filter'}</h3>
         <div class="buffer-pills" role="group" aria-label="Roll-Buffer wählen">
           ${bufferPillsHtml}
         </div>
@@ -345,14 +376,14 @@ export function renderResultCard({
 
       ${
         activeFiltersHtml
-          ? `<div class="mod-group-label">Aktive Wert-Treiber (in Trade-Suche enthalten)</div>
+          ? `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Aktive Pflicht-Filter (AND)' : 'Aktive Wert-Treiber (in Trade-Suche enthalten)'}</div>
              <div class="mod-chips-grid">${activeFiltersHtml}</div>`
-          : `<div class="mod-group-label">Keine aktiven Stat-Filter (Basispreis-Suche)</div>`
+          : `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Keine harten Pflicht-Filter (alle Stats werden oben gewichtet)' : 'Keine aktiven Stat-Filter (Basispreis-Suche)'}</div>`
       }
 
       ${
         inactiveFiltersHtml
-          ? `<div class="mod-group-label">Deaktiviert / Noise (1-Klick zum Zuschalten)</div>
+          ? `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Weitere Item-Mods (1-Klick für Pflicht-AND)' : 'Deaktiviert / Noise (1-Klick zum Zuschalten)'}</div>
              <div class="mod-chips-grid">${inactiveFiltersHtml}</div>`
           : ''
       }
@@ -364,12 +395,21 @@ export function renderResultCard({
           id="trade-direct-link"
           class="btn-primary btn-lg"
           href="${escapeHtml(directUrl)}"
-          target="_blank"
-          rel="noopener noreferrer"
+          target="poe2_trade"
         >
           <span>${escapeHtml(modeLabel)}</span>
           <span aria-hidden="true">↗</span>
         </a>
+        <button
+          type="button"
+          id="btn-copy-trade-url"
+          class="btn-secondary btn-lg"
+          data-action="copy-trade-url"
+          title="Link kopieren und oben im Browser in neuem Tab einfügen"
+        >
+          <span aria-hidden="true">🔗</span>
+          <span>Link kopieren</span>
+        </button>
         <button
           type="button"
           id="btn-market-scan"
@@ -378,7 +418,7 @@ export function renderResultCard({
           ${marketLoading ? 'disabled' : ''}
         >
           <span aria-hidden="true">📊</span>
-          <span>Live-Marktpreis &amp; Ausreißer prüfen</span>
+          <span>${currentMode === 'upgrade' ? 'Top-Upgrades hier scannen' : 'Live-Marktpreis &amp; Ausreißer prüfen'}</span>
         </button>
       </div>
 
@@ -445,4 +485,104 @@ export function renderHistoryList(items, activeTab) {
       `;
     })
     .join('');
+}
+
+const CHARACTER_SLOT_ORDER = [
+  { key: 'Weapon 1', labelDe: 'Waffe 1' },
+  { key: 'Weapon 2', labelDe: 'Offhand / Set 2' },
+  { key: 'Helmet', labelDe: 'Helm' },
+  { key: 'Body Armour', labelDe: 'Brustrüstung' },
+  { key: 'Gloves', labelDe: 'Armschützer' },
+  { key: 'Boots', labelDe: 'Stiefel' },
+  { key: 'Amulet', labelDe: 'Amulett' },
+  { key: 'Ring 1', labelDe: 'Ring 1' },
+  { key: 'Ring 2', labelDe: 'Ring 2' },
+  { key: 'Belt', labelDe: 'Gürtel' },
+];
+
+function resPillClass(val, isChaos = false) {
+  const n = Number(val || 0);
+  if (isChaos) return n >= 20 ? 'res-good' : n >= 0 ? 'res-warn' : 'res-bad';
+  if (n >= 70) return 'res-good';
+  if (n >= 40) return 'res-warn';
+  return 'res-bad';
+}
+
+export function renderCharacterCard(profile, { collapsed = false, activeSlot = null } = {}) {
+  if (!profile) return '';
+  const stats = profile.stats || {};
+  const res = stats.res || { fire: 0, cold: 0, lightning: 0, chaos: 0 };
+  const eq = profile.equipment || {};
+  const classText = [profile.class_name, profile.ascendancy_name].filter(Boolean).join(' · ');
+
+  const slotCardsHtml = CHARACTER_SLOT_ORDER.map(({ key, labelDe }) => {
+    const slot = eq[key];
+    const isActive = activeSlot === key;
+    if (!slot) {
+      return `
+        <div class="gear-slot-card is-empty">
+          <div class="gear-slot-meta">
+            <span class="gear-slot-label">${escapeHtml(labelDe)}</span>
+            <span class="gear-slot-empty">Nicht belegt</span>
+          </div>
+        </div>
+      `;
+    }
+    const rarityClass = RARITY_CLASS[slot.rarity] || 'rarity-normal';
+    return `
+      <div class="gear-slot-card ${isActive ? 'is-active' : ''}">
+        <div class="gear-slot-meta">
+          <span class="gear-slot-label">${escapeHtml(labelDe)}</span>
+          <span class="gear-slot-name ${rarityClass}">${escapeHtml(slot.itemName || slot.baseType || labelDe)}</span>
+          <span class="gear-slot-summary">${escapeHtml(slot.summaryLine || slot.baseType || '')}</span>
+        </div>
+        <button
+          type="button"
+          class="btn-slot-upgrade"
+          data-action="upgrade-slot"
+          data-slot-key="${escapeHtml(key)}"
+          aria-label="Upgrade für ${escapeHtml(labelDe)} suchen"
+        >
+          ⬆️ Upgrade
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="char-card-head">
+      <div class="char-title-group">
+        <span class="char-avatar" aria-hidden="true">🧙</span>
+        <div>
+          <div class="char-name-row">
+            <strong class="char-name">${escapeHtml(profile.character_name || 'Charakter')}</strong>
+            <div class="char-lvl-stepper" role="group" aria-label="Charakter-Level anpassen">
+              <button type="button" class="stepper-btn" data-action="char-level-delta" data-delta="-1" aria-label="Level verringern">−</button>
+              <span class="char-lvl-badge">Lvl ${escapeHtml(profile.level)}</span>
+              <button type="button" class="stepper-btn" data-action="char-level-delta" data-delta="1" aria-label="Level erhöhen">+</button>
+            </div>
+            ${classText ? `<span class="char-class-pill">${escapeHtml(classText)}</span>` : ''}
+          </div>
+          <div class="char-res-row">
+            ${stats.life ? `<span class="res-pill res-neutral">HP ${escapeHtml(stats.life)}</span>` : ''}
+            ${stats.es ? `<span class="res-pill res-neutral">ES ${escapeHtml(stats.es)}</span>` : ''}
+            ${stats.spirit ? `<span class="res-pill res-neutral">Spirit ${escapeHtml(stats.spirit)}</span>` : ''}
+            <span class="res-pill ${resPillClass(res.fire)}">🔥 ${escapeHtml(res.fire ?? 0)}%</span>
+            <span class="res-pill ${resPillClass(res.cold)}">❄️ ${escapeHtml(res.cold ?? 0)}%</span>
+            <span class="res-pill ${resPillClass(res.lightning)}">⚡ ${escapeHtml(res.lightning ?? 0)}%</span>
+            <span class="res-pill ${resPillClass(res.chaos, true)}">☠️ ${escapeHtml(res.chaos ?? 0)}%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="char-head-actions">
+        <button type="button" class="btn-ghost btn-sm" data-action="open-character-modal">Aktualisieren</button>
+        <button type="button" class="btn-ghost btn-sm" data-action="toggle-character-collapse" aria-expanded="${String(!collapsed)}">
+          ${collapsed ? 'Gear zeigen ▾' : 'Einklappen ▴'}
+        </button>
+      </div>
+    </div>
+
+    ${collapsed ? '' : `<div class="gear-slots-grid">${slotCardsHtml}</div>`}
+  `;
 }

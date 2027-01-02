@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseItemText } from '../src/parser/item-parser.js';
 import { reduceItemMods } from '../src/parser/mod-reducer.js';
+import { decodePobCode, isLikelyPobCode, parsePobCharacterXml } from '../src/parser/pob-decoder.js';
 import { buildTradeQuery } from '../src/trade/query-builder.js';
 import { summarizeMarketListings } from '../src/trade/outlier-filter.js';
 
@@ -270,7 +271,8 @@ Item Level: 74
   assert.equal(reduced.uncorruptedOnly, true);
 
   const ms = reduced.statFilters.find((f) => /^#% increased Movement Speed$/i.test(f.label));
-  assert.equal(ms.min, Math.ceil(20 * 1.05));
+  assert.ok(ms && ms.enabled, 'Boots Movement Speed must stay enabled as AND filter');
+  assert.equal(ms.min, 20);
 
   const { queryPayload } = buildTradeQuery(parsed, reduced, {
     league: 'Dawn of the Hunt',
@@ -279,6 +281,9 @@ Item Level: 74
     uncorruptedOnly: true,
   });
 
+  assert.equal(queryPayload.query.stats[0].type, 'weight');
+  assert.equal(queryPayload.query.stats[1].type, 'and');
+  assert.equal(queryPayload.sort['statgroup.0'], 'desc');
   assert.equal(queryPayload.query.filters.misc_filters.filters.corrupted.option, 'false');
   assert.deepEqual(queryPayload.query.filters.trade_filters.filters.price, {
     option: 'divine',
@@ -334,4 +339,138 @@ Item Level: 44
   const endgameQuery = buildTradeQuery(parsed, endgameReduced, { league: 'Standard', phase: 'endgame' });
   assert.equal(endgameQuery.queryPayload.query.filters.req_filters, undefined);
 });
+
+test('9. Weighted upgrade query for weak leveling Gloves boosts missing Cold/Lightning res & sorts by score', () => {
+  const text = `Item Class: Gloves
+Rarity: Rare
+Old Grip
+Velvet Gloves
+--------
+Energy Shield: 32
+--------
+Requires: Level 26
+--------
+Item Level: 28
+--------
++22 to maximum Life
++14% to Fire Resistance`;
+
+  const charProfile = {
+    character_name: 'Kerpola',
+    level: 46,
+    class_name: 'Witch',
+    ascendancy_name: 'Lich',
+    stats: { life: 653, es: 574, res: { fire: 45, cold: -20, lightning: 13, chaos: 7 } },
+    skills: ['Essence Drain', 'Contagion', 'Soulrend'],
+  };
+
+  const parsed = parseItemText(text, statBundle);
+  const reduced = reduceItemMods(parsed, {
+    mode: 'upgrade',
+    phase: 'leveling',
+    maxBudget: 5,
+    budgetCurrency: 'exalted',
+    characterProfile: charProfile,
+  });
+
+  assert.ok(reduced.minWeightScore >= 75, `Expected minWeightScore >= 75, got ${reduced.minWeightScore}`);
+  const fireW = reduced.upgradeWeightFilters.find((w) => w.id === 'explicit.stat_3372524247')?.weight;
+  const coldW = reduced.upgradeWeightFilters.find((w) => w.id === 'explicit.stat_4220027924')?.weight;
+  const lightW = reduced.upgradeWeightFilters.find((w) => w.id === 'explicit.stat_1671376347')?.weight;
+  assert.ok(coldW > fireW, `Cold weight (${coldW}) should exceed Fire (${fireW})`);
+  assert.ok(lightW > fireW, `Lightning weight (${lightW}) should exceed Fire (${fireW})`);
+
+  const { queryPayload } = buildTradeQuery(parsed, reduced, {
+    league: 'Conquerors of Wraeclast',
+    maxPrice: 5,
+    priceCurrency: 'exalted',
+    maxLevel: 46,
+  });
+  assert.equal(queryPayload.query.stats[0].type, 'weight');
+  assert.equal(queryPayload.query.filters.req_filters.filters.lvl.max, 46);
+  assert.equal(queryPayload.query.filters.trade_filters.filters.price.max, 5);
+  assert.equal(queryPayload.sort['statgroup.0'], 'desc');
+  assert.equal(queryPayload.query.filters.type_filters.filters.rarity.option, 'nonunique');
+});
+
+test('10. Magic item baseType extraction resolves Sapphire Rending Staff of Osmosis', () => {
+  const text = `Item Class: Staves
+Rarity: Magic
+Sapphire Rending Staff of Osmosis
+--------
+Requires: Level 44
+--------
+Item Level: 44
+--------
++42 to maximum Mana`;
+
+  const parsed = parseItemText(text, statBundle);
+  assert.equal(parsed.baseType, 'Rending Staff');
+  assert.equal(parsed.tradeCategory, 'weapon.staff');
+});
+
+test('11. PoB2 decoder roundtrip parses level, resistances, and equipped items', async () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="46" className="Witch" ascendClassName="Lich">
+    <PlayerStat stat="Life" value="653"/>
+    <PlayerStat stat="EnergyShield" value="574"/>
+    <PlayerStat stat="Mana" value="576"/>
+    <PlayerStat stat="Spirit" value="97"/>
+    <PlayerStat stat="FireResist" value="45"/>
+    <PlayerStat stat="ColdResist" value="-20"/>
+    <PlayerStat stat="LightningResist" value="13"/>
+    <PlayerStat stat="ChaosResist" value="7"/>
+  </Build>
+  <Items activeItemSet="1">
+    <Item id="1">
+      Rarity: MAGIC
+      Sapphire Rending Staff of Osmosis
+      Item Level: 44
+      LevelReq: 44
+      Implicits: 0
+      +42 to maximum Mana
+    </Item>
+    <Item id="2">
+      Rarity: RARE
+      Starter Grip
+      Velvet Gloves
+      Energy Shield: 32
+      Item Level: 28
+      LevelReq: 26
+      Implicits: 0
+      +22 to maximum Life
+      +14% to Fire Resistance
+    </Item>
+    <ItemSet id="1">
+      <Slot name="Weapon 1" itemId="1"/>
+      <Slot name="Gloves" itemId="2"/>
+    </ItemSet>
+  </Items>
+  <Skills>
+    <Skill enabled="true">
+      <Gem nameSpec="Soulrend" enabled="true"/>
+      <Gem nameSpec="Essence Drain" enabled="true"/>
+    </Skill>
+  </Skills>
+</PathOfBuilding2>`;
+
+  const compressedStream = new Blob([xml]).stream().pipeThrough(new CompressionStream('deflate'));
+  const buf = new Uint8Array(await new Response(compressedStream).arrayBuffer());
+  const code = Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  assert.equal(isLikelyPobCode(code), true);
+  const decoded = await decodePobCode(code);
+  const profile = parsePobCharacterXml(decoded, statBundle, { characterName: 'Kerpola' });
+
+  assert.equal(profile.level, 46);
+  assert.equal(profile.class_name, 'Witch');
+  assert.equal(profile.ascendancy_name, 'Lich');
+  assert.equal(profile.stats.res.cold, -20);
+  assert.equal(profile.stats.res.lightning, 13);
+  assert.ok(profile.skills.includes('Soulrend'));
+  assert.equal(profile.equipment['Weapon 1'].baseType, 'Rending Staff');
+  assert.equal(profile.equipment.Gloves.rarity, 'Rare');
+});
+
 

@@ -23,7 +23,7 @@ const VALID_VERDICTS = new Set([
   "upgrade_target",
 ]);
 
-type ActionName = "config" | "vault-key" | "analyze" | "market-scan";
+type ActionName = "config" | "vault-key" | "analyze" | "market-scan" | "fetch-pob-url";
 
 interface LeagueEntry {
   id: string;
@@ -42,6 +42,8 @@ interface NormalizedListing {
   baseType: string;
   corrupted: boolean;
   mods: string[];
+  pseudoMods?: string[];
+  weightedSum?: number | null;
   isOutlier: boolean;
   outlierReason?: string;
 }
@@ -89,7 +91,8 @@ function resolveAction(req: Request, body: Record<string, unknown>): ActionName 
     bodyAction === "config" ||
     bodyAction === "vault-key" ||
     bodyAction === "analyze" ||
-    bodyAction === "market-scan"
+    bodyAction === "market-scan" ||
+    bodyAction === "fetch-pob-url"
   ) {
     return bodyAction;
   }
@@ -102,7 +105,8 @@ function resolveAction(req: Request, body: Record<string, unknown>): ActionName 
       last === "config" ||
       last === "vault-key" ||
       last === "analyze" ||
-      last === "market-scan"
+      last === "market-scan" ||
+      last === "fetch-pob-url"
     ) {
       return last;
     }
@@ -456,6 +460,29 @@ function parseTrade2Listing(
     }
   }
 
+  const pseudoMods: string[] = [];
+  let weightedSum: number | null = null;
+  const rawPseudo = item?.pseudoMods;
+  if (Array.isArray(rawPseudo)) {
+    for (const pm of rawPseudo) {
+      const desc = typeof pm === "string"
+        ? pm.trim()
+        : pm && typeof pm === "object" && typeof (pm as Record<string, unknown>).description === "string"
+        ? String((pm as Record<string, unknown>).description).trim()
+        : "";
+      if (desc) {
+        pseudoMods.push(desc);
+        const sumMatch = desc.match(/Sum:\s*([0-9]+(?:\.[0-9]+)?)/i);
+        if (sumMatch) {
+          weightedSum = Math.round(Number(sumMatch[1]) * 10) / 10;
+        }
+      }
+    }
+  }
+  if (weightedSum === null && typeof listing?.weight === "number" && Number.isFinite(listing.weight)) {
+    weightedSum = Math.round(listing.weight * 10) / 10;
+  }
+
   return {
     id: typeof raw.id === "string" ? raw.id : "",
     amount,
@@ -473,11 +500,16 @@ function parseTrade2Listing(
       : "",
     corrupted: Boolean(item?.corrupted),
     mods: mods.slice(0, 8),
+    pseudoMods: pseudoMods.slice(0, 4),
+    weightedSum,
     isOutlier: false,
   };
 }
 
-function summarizeListingsWithOutlierFilter(listings: NormalizedListing[]) {
+function summarizeListingsWithOutlierFilter(
+  listings: NormalizedListing[],
+  isWeightedSort = false,
+) {
   if (listings.length === 0) {
     return {
       priceEstimate: null,
@@ -492,7 +524,8 @@ function summarizeListingsWithOutlierFilter(listings: NormalizedListing[]) {
   const flagged = listings.map((entry, idx) => {
     let isOutlier = false;
     let outlierReason: string | undefined;
-    if (listings.length >= 4 && idx < 3 && refMedian > 0) {
+    // Never flag top weighted-sum upgrade matches as price-fixer outliers
+    if (!isWeightedSort && listings.length >= 4 && idx < 3 && refMedian > 0) {
       if (entry.normalizedExalted < refMedian * 0.3) {
         isOutlier = true;
         outlierReason = "Extrem unter Median (< 30%)";
@@ -717,10 +750,73 @@ Deno.serve(async (req: Request) => {
     );
   }
 
+  // ── ACTION: fetch-pob-url (safe pobb.in / pastebin raw proxy) ─────
+  if (action === "fetch-pob-url") {
+    const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(rawUrl);
+    } catch {
+      return jsonResponse({ ok: false, error: "Ungültige URL." }, 400, corsHeaders);
+    }
+
+    const host = parsedUrl.hostname.toLowerCase();
+    if (
+      parsedUrl.protocol !== "https:" ||
+      (host !== "pobb.in" && host !== "www.pobb.in" && host !== "pastebin.com" && host !== "www.pastebin.com")
+    ) {
+      return jsonResponse(
+        { ok: false, error: "Es werden nur https://pobb.in/ oder https://pastebin.com/ Links unterstützt." },
+        400,
+        corsHeaders,
+      );
+    }
+
+    const cleanPath = parsedUrl.pathname.replace(/\/+$/, "");
+    let fetchTarget = "";
+    if (host.includes("pobb.in")) {
+      fetchTarget = cleanPath.endsWith("/raw")
+        ? `https://pobb.in${cleanPath}`
+        : `https://pobb.in${cleanPath}/raw`;
+    } else {
+      const pasteId = cleanPath.replace(/^\/raw\//, "").replace(/^\//, "");
+      if (!pasteId || !/^[A-Za-z0-9]+$/.test(pasteId)) {
+        return jsonResponse({ ok: false, error: "Ungültiger pastebin.com-Link." }, 400, corsHeaders);
+      }
+      fetchTarget = `https://pastebin.com/raw/${pasteId}`;
+    }
+
+    try {
+      const res = await fetch(fetchTarget, {
+        headers: { Accept: "text/plain", "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) {
+        return jsonResponse(
+          { ok: false, error: `PoB-Link konnte nicht geladen werden (HTTP ${res.status}).` },
+          502,
+          corsHeaders,
+        );
+      }
+      const pobCode = (await res.text()).trim();
+      if (!pobCode) {
+        return jsonResponse({ ok: false, error: "Der PoB-Link lieferte keinen Inhalt." }, 502, corsHeaders);
+      }
+      return jsonResponse({ ok: true, pobCode }, 200, corsHeaders);
+    } catch {
+      return jsonResponse(
+        { ok: false, error: "Zeitüberschreitung beim Laden des PoB-Links." },
+        504,
+        corsHeaders,
+      );
+    }
+  }
+
   // ── ACTION: analyze (Stage 1 — Gemini Helium Interactions API v1) ─
   if (action === "analyze") {
     const parsedItem = (body.parsedItem ?? null) as Record<string, unknown> | null;
     const reducedAnalysis = (body.reducedAnalysis ?? null) as Record<string, unknown> | null;
+    const characterContext = (body.characterContext ?? null) as Record<string, unknown> | null;
     const mode = body.mode === "upgrade" ? "upgrade" : "pricecheck";
     const phase = body.phase === "endgame" ? "endgame" : "leveling";
 
@@ -769,6 +865,7 @@ Deno.serve(async (req: Request) => {
     const compactSummary = {
       mode,
       phase,
+      ...(characterContext ? { characterContext } : {}),
       item: parsedItem
         ? {
             rarity: parsedItem.rarity,
@@ -795,6 +892,9 @@ Deno.serve(async (req: Request) => {
         ? {
             rollBufferPct: reducedAnalysis.rollBufferPct,
             heuristicVerdict,
+            minWeightScore: reducedAnalysis.minWeightScore,
+            maxLevel: reducedAnalysis.maxLevel,
+            upgradeFocus: reducedAnalysis.upgradeFocus,
             equipmentFilters: reducedAnalysis.equipmentFilters,
             statFilters: Array.isArray(reducedAnalysis.statFilters)
               ? reducedAnalysis.statFilters.slice(0, 14).map((s: Record<string, unknown>) => ({
@@ -811,7 +911,12 @@ Deno.serve(async (req: Request) => {
     };
 
     const systemInstruction =
-      phase === "leveling"
+      mode === "upgrade"
+        ? "Du bist ein Path of Exile 2 (Patch 1.0) Upgrade-Berater. " +
+          "Der Spieler sucht ein spürbares Upgrade für genau diesen Item-Slot im gegebenen Level-/Budget-Rahmen. " +
+          "Nutze characterContext (Level, Klasse, Resistenzen, Skills), falls vorhanden, und nenne konkret die 2–3 wichtigsten Ziel-Stats für diesen Slot (z. B. fehlende Resistenzen, Life/ES, Movement Speed bei Boots, +Skill-Levels bei Caster-Waffen). " +
+          "Verwende als verdict bevorzugt upgrade_target. Antworte auf Deutsch in maximal 2 kurzen, klaren Sätzen."
+        : phase === "leveling"
         ? "Du bist ein Path of Exile 2 (Patch 1.0) Trade-Experte. " +
           "Der Spieler befindet sich in der Kampagne / Leveling-Phase (Akt 1–6) und möchte lernen, gute Leveling-Items realistisch für 1–5 Exalted zu handeln. " +
           "Bewerte das Item RELATIV zu seinem Level-Requirement / Item-Level (nicht nach Endgame-T15-Maßstab!). " +
@@ -1150,8 +1255,10 @@ Deno.serve(async (req: Request) => {
       normalizedListings = [];
     }
 
+    const qp = queryPayload as { sort?: Record<string, unknown> };
+    const isWeightedSort = Boolean(qp?.sort && Object.prototype.hasOwnProperty.call(qp.sort, "statgroup.0"));
     const { priceEstimate, listings } =
-      summarizeListingsWithOutlierFilter(normalizedListings);
+      summarizeListingsWithOutlierFilter(normalizedListings, isWeightedSort);
 
     const payload = {
       ok: true,
@@ -1160,6 +1267,7 @@ Deno.serve(async (req: Request) => {
       shortTradeUrl,
       divineToExalted,
       totalMatches,
+      isWeightedSort,
       priceEstimate,
       listings,
       ...(scoutUniqueEstimate ? { scoutUniqueEstimate } : {}),

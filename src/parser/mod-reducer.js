@@ -386,6 +386,213 @@ function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode,
   };
 }
 
+// Verified explicit stat IDs from data/poe2-trade-stats.json (never use pseudo.* inside PoE2 weight groups)
+const WEIGHT_STAT_IDS = {
+  life: 'explicit.stat_3299347043',
+  mana: 'explicit.stat_1050105434',
+  esLocal: 'explicit.stat_4052037485',
+  esGlobal: 'explicit.stat_3489782002',
+  esPctLocal: 'explicit.stat_4015621042',
+  fireRes: 'explicit.stat_3372524247',
+  coldRes: 'explicit.stat_4220027924',
+  lightningRes: 'explicit.stat_1671376347',
+  allEleRes: 'explicit.stat_2901986750',
+  chaosRes: 'explicit.stat_2923486259',
+  movementSpeed: 'explicit.stat_2250533757',
+  spiritLocal: 'explicit.stat_2704225257',
+  spiritGlobal: 'explicit.stat_3981240776',
+  castSpeed: 'explicit.stat_2891184298',
+  attackSpeedLocal: 'explicit.stat_210067635',
+  attackSpeedGlobal: 'explicit.stat_681332047',
+  spellDmg: 'explicit.stat_2974417149',
+  chaosDmg: 'explicit.stat_736967255',
+  lvlSpell: 'explicit.stat_124131830',
+  lvlChaosSpell: 'explicit.stat_4226189338',
+  lvlMinion: 'explicit.stat_2162097452',
+  lvlAttack: 'explicit.stat_3035140377',
+  lvlProjectile: 'explicit.stat_1202301673',
+  lvlMelee: 'explicit.stat_9187492',
+};
+
+const CHAOS_SKILL_RE = /(essence drain|contagion|soulrend|despair|dark effigy|decay|hexblast|bane|blight|withering|profane|chaos)/i;
+const MINION_SKILL_RE = /(skeleton|zombie|spectre|raging spirit|skeletal|minion|golem|arsonist|sniper|reaver|warrior|brute|cleric)/i;
+
+function computeEleResWeight(resValue, baseWeight, hasCharRes) {
+  if (!hasCharRes || !Number.isFinite(Number(resValue))) return baseWeight;
+  const v = Number(resValue);
+  if (v < 0) return Math.max(baseWeight, 2.5);
+  if (v < 35) return Math.max(baseWeight, 2.1);
+  if (v < 60) return Math.max(baseWeight, 1.65);
+  if (v >= 75) return Math.min(baseWeight, 0.75);
+  return baseWeight;
+}
+
+function buildUpgradeWeightPlan(parsedItem, options) {
+  const {
+    characterProfile = null,
+    upgradeFocus = 'auto',
+    phase = 'leveling',
+    maxLevel = null,
+  } = options;
+
+  const cat = parsedItem?.tradeCategory || 'unknown';
+  const isArmour = cat.startsWith('armour.');
+  const isAccessory = cat.startsWith('accessory.');
+  const isCasterWeapon = CASTER_WEAPONS.has(cat) || cat === 'armour.focus';
+  const isMartialWeapon = MARTIAL_WEAPONS.has(cat);
+
+  const charStats = characterProfile?.stats || {};
+  const charRes = charStats.res || null;
+  const hasCharRes = Boolean(charRes && (
+    charRes.fire !== undefined ||
+    charRes.cold !== undefined ||
+    charRes.lightning !== undefined ||
+    charRes.chaos !== undefined
+  ));
+  const skillsText = Array.isArray(characterProfile?.skills) ? characterProfile.skills.join(' ') : '';
+  const modsText = (parsedItem?.mods || []).map((m) => `${m.ref || ''} ${m.rawLine || ''}`).join(' ');
+
+  const charLife = Number(charStats.life || 0);
+  const charEs = Number(charStats.es || 0);
+  const isEsBuild = (charEs > 0 && charEs >= charLife * 0.35) || Number(parsedItem?.defense?.es || 0) > 0 || isCasterWeapon;
+  const isChaosContext = CHAOS_SKILL_RE.test(skillsText) || CHAOS_SKILL_RE.test(modsText);
+  const isMinionContext = MINION_SKILL_RE.test(skillsText) || /minion/i.test(modsText);
+  const isCasterContext = isCasterWeapon || /witch|sorceress|lich|infernalist|stormweaver|chronomancer/i.test(
+    `${characterProfile?.class_name || ''} ${characterProfile?.ascendancy_name || ''}`,
+  ) || isChaosContext;
+
+  const focus = ['auto', 'resist', 'ehp', 'damage'].includes(upgradeFocus) ? upgradeFocus : 'auto';
+  const weights = [];
+  const addedIds = new Set();
+  const addWeight = (id, label, weight) => {
+    if (!id || addedIds.has(id) || !Number.isFinite(weight) || weight <= 0) return;
+    addedIds.add(id);
+    weights.push({ id, label, weight: Math.round(weight * 100) / 100 });
+  };
+
+  if (isArmour || isAccessory) {
+    const lifeW = focus === 'ehp' ? 1.45 : focus === 'damage' ? 0.85 : 1.0;
+    addWeight(WEIGHT_STAT_IDS.life, '# to maximum Life', lifeW);
+
+    const esBase = isEsBuild ? (focus === 'ehp' ? 1.35 : 0.95) : 0.55;
+    if (isArmour && cat !== 'armour.quiver') {
+      addWeight(WEIGHT_STAT_IDS.esLocal, '# to maximum Energy Shield (local)', esBase);
+      if (isEsBuild) addWeight(WEIGHT_STAT_IDS.esPctLocal, '#% increased Energy Shield', focus === 'ehp' ? 0.85 : 0.6);
+    } else if (isAccessory) {
+      addWeight(WEIGHT_STAT_IDS.esGlobal, '# to maximum Energy Shield', isEsBuild ? (focus === 'ehp' ? 1.4 : 1.0) : 0.6);
+    }
+
+    if (cat === 'armour.boots') {
+      addWeight(WEIGHT_STAT_IDS.movementSpeed, '#% increased Movement Speed', 3.2);
+    }
+    if (cat === 'armour.gloves') {
+      const spdMult = focus === 'damage' ? 1.3 : 1.0;
+      if (isCasterContext) {
+        addWeight(WEIGHT_STAT_IDS.castSpeed, '#% increased Cast Speed', 2.0 * spdMult);
+      } else if (!isCasterContext && characterProfile) {
+        addWeight(WEIGHT_STAT_IDS.attackSpeedGlobal, '#% increased Attack Speed', 2.0 * spdMult);
+      } else {
+        addWeight(WEIGHT_STAT_IDS.castSpeed, '#% increased Cast Speed', 1.4 * spdMult);
+        addWeight(WEIGHT_STAT_IDS.attackSpeedGlobal, '#% increased Attack Speed', 1.4 * spdMult);
+      }
+    }
+    if (cat === 'accessory.amulet') {
+      addWeight(WEIGHT_STAT_IDS.spiritGlobal, '# to Spirit', 2.0);
+      addWeight(WEIGHT_STAT_IDS.lvlSpell, '+Level of all Spell Skills', isCasterContext ? 45 : 22);
+      if (isChaosContext) addWeight(WEIGHT_STAT_IDS.lvlChaosSpell, '+Level of all Chaos Spell Skills', 45);
+      if (isMinionContext) addWeight(WEIGHT_STAT_IDS.lvlMinion, '+Level of all Minion Skills', 45);
+    }
+    if (cat === 'armour.chest' && isCasterContext) {
+      addWeight(WEIGHT_STAT_IDS.spiritLocal, '# to Spirit', 1.8);
+    }
+
+    const baseEle = focus === 'resist' ? 1.8 : focus === 'damage' ? 0.85 : 1.15;
+    const fireW = computeEleResWeight(charRes?.fire, baseEle, hasCharRes);
+    const coldW = computeEleResWeight(charRes?.cold, baseEle, hasCharRes);
+    const lightW = computeEleResWeight(charRes?.lightning, baseEle, hasCharRes);
+    const allEleW = Math.round(((fireW + coldW + lightW) / 3) * 3 * 100) / 100;
+    const chaosBase = focus === 'resist' ? 1.8 : 1.3;
+    const chaosW = hasCharRes && Number(charRes?.chaos) < 20 ? Math.max(chaosBase, 1.8) : chaosBase;
+
+    addWeight(WEIGHT_STAT_IDS.fireRes, '#% to Fire Resistance', fireW);
+    addWeight(WEIGHT_STAT_IDS.coldRes, '#% to Cold Resistance', coldW);
+    addWeight(WEIGHT_STAT_IDS.lightningRes, '#% to Lightning Resistance', lightW);
+    addWeight(WEIGHT_STAT_IDS.allEleRes, '#% to all Elemental Resistances', allEleW);
+    addWeight(WEIGHT_STAT_IDS.chaosRes, '#% to Chaos Resistance', chaosW);
+  } else if (isCasterWeapon) {
+    const dmgMult = focus === 'damage' ? 1.25 : 1.0;
+    addWeight(WEIGHT_STAT_IDS.lvlSpell, '+Level of all Spell Skills', 55 * dmgMult);
+    if (isChaosContext) addWeight(WEIGHT_STAT_IDS.lvlChaosSpell, '+Level of all Chaos Spell Skills', 60 * dmgMult);
+    if (isMinionContext || cat === 'weapon.sceptre') addWeight(WEIGHT_STAT_IDS.lvlMinion, '+Level of all Minion Skills', 50 * dmgMult);
+    if (cat === 'weapon.sceptre') addWeight(WEIGHT_STAT_IDS.spiritLocal, '# to Spirit', 2.2);
+    addWeight(WEIGHT_STAT_IDS.spellDmg, '#% increased Spell Damage', 1.15 * dmgMult);
+    if (isChaosContext) addWeight(WEIGHT_STAT_IDS.chaosDmg, '#% increased Chaos Damage', 1.2 * dmgMult);
+    addWeight(WEIGHT_STAT_IDS.castSpeed, '#% increased Cast Speed', 2.2 * dmgMult);
+    addWeight(WEIGHT_STAT_IDS.mana, '# to maximum Mana', 0.3);
+  } else if (isMartialWeapon) {
+    const dmgMult = focus === 'damage' ? 1.25 : 1.0;
+    addWeight(WEIGHT_STAT_IDS.attackSpeedLocal, '#% increased Attack Speed', 2.2 * dmgMult);
+    addWeight(WEIGHT_STAT_IDS.lvlAttack, '+Level of all Attack Skills', 40 * dmgMult);
+    if (cat === 'weapon.bow' || cat === 'weapon.crossbow') {
+      addWeight(WEIGHT_STAT_IDS.lvlProjectile, '+Level of all Projectile Skills', 42 * dmgMult);
+    } else {
+      addWeight(WEIGHT_STAT_IDS.lvlMelee, '+Level of all Melee Skills', 40 * dmgMult);
+    }
+  }
+
+  // Cap at 12 weight entries to stay well under GGG query complexity limits
+  const cappedWeights = weights.slice(0, 12);
+
+  // Score the current item against our weight entries
+  let currentWeightedScore = 0;
+  for (const m of parsedItem?.mods || []) {
+    if (m.section === 'rune') continue;
+    const val = Number(m.primaryValue || 0);
+    if (!Number.isFinite(val) || val <= 0) continue;
+    const matching = cappedWeights.find((w) => {
+      if (w.id === m.statId) return true;
+      const hash = w.id.split('.')[1];
+      return Boolean(hash && m.statId && m.statId.endsWith(`.${hash}`));
+    });
+    if (matching) {
+      currentWeightedScore += val * matching.weight;
+    }
+  }
+  currentWeightedScore = Math.round(currentWeightedScore);
+
+  const effectiveLevel = Number(maxLevel) || Number(characterProfile?.level) || Number(parsedItem?.requirements?.level) || (phase === 'endgame' ? 70 : 40);
+  let levelFloor = 45;
+  if (isCasterWeapon) {
+    levelFloor = effectiveLevel >= 65 ? 150 : effectiveLevel >= 40 ? 95 : 55;
+  } else if (isArmour || isAccessory) {
+    levelFloor = effectiveLevel >= 70 ? 135 : effectiveLevel >= 55 ? 105 : effectiveLevel >= 35 ? 75 : 45;
+  } else if (isMartialWeapon) {
+    levelFloor = effectiveLevel >= 65 ? 45 : 25;
+  }
+
+  const minWeightScore = Math.round(Math.max(currentWeightedScore * 1.2 + 12, levelFloor));
+
+  const priorityLabels = [];
+  if (hasCharRes) {
+    const lowRes = [];
+    if (Number(charRes.fire) < 40) lowRes.push(`Fire (${charRes.fire}%)`);
+    if (Number(charRes.cold) < 40) lowRes.push(`Cold (${charRes.cold}%)`);
+    if (Number(charRes.lightning) < 40) lowRes.push(`Light (${charRes.lightning}%)`);
+    if (lowRes.length > 0) priorityLabels.push(`Fehlende Resis: ${lowRes.join(', ')}`);
+  }
+  if (cat === 'armour.boots') priorityLabels.push('Movement Speed als Pflicht');
+  if (isCasterWeapon) priorityLabels.push(isChaosContext ? '+Chaos/Spell-Skills & Spell Damage' : '+Spell-Skills & Cast Speed');
+  else if (isArmour || isAccessory) priorityLabels.push(isEsBuild ? 'Life/ES & Resistenzen' : 'Life & Resistenzen');
+
+  return {
+    upgradeWeightFilters: cappedWeights,
+    minWeightScore,
+    currentWeightedScore,
+    effectiveLevel,
+    priorityLabels,
+  };
+}
+
 /**
  * Reduce parsed item mods into prioritized trade filter chips.
  *
@@ -396,11 +603,25 @@ function deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode,
  * @param {number} [options.rollBufferPct=15]
  * @param {number|null} [options.maxBudget=null]
  * @param {'exalted'|'divine'|'chaos'} [options.budgetCurrency='exalted']
+ * @param {object|null} [options.characterProfile=null]
+ * @param {'auto'|'resist'|'ehp'|'damage'} [options.upgradeFocus='auto']
+ * @param {number|null} [options.maxLevel=null]
  * @returns {object}
  */
 export function reduceItemMods(parsedItem, options = {}) {
   const mode = options.mode === 'upgrade' ? 'upgrade' : 'pricecheck';
   const phase = options.phase === 'endgame' ? 'endgame' : 'leveling';
+  const upgradeFocus = ['auto', 'resist', 'ehp', 'damage'].includes(options.upgradeFocus)
+    ? options.upgradeFocus
+    : 'auto';
+  const characterProfile = options.characterProfile || null;
+  const maxLevel =
+    options.maxLevel !== undefined && options.maxLevel !== null && Number.isFinite(Number(options.maxLevel)) && Number(options.maxLevel) > 0
+      ? Math.round(Number(options.maxLevel))
+      : characterProfile?.level
+        ? Math.round(Number(characterProfile.level))
+        : null;
+
   const rollBufferPct = Number.isFinite(Number(options.rollBufferPct))
     ? Math.max(0, Math.min(40, Number(options.rollBufferPct)))
     : 15;
@@ -441,13 +662,43 @@ export function reduceItemMods(parsedItem, options = {}) {
       maxBudget,
       budgetCurrency,
       uncorruptedOnly,
+      maxLevel,
+      upgradeFocus,
       equipmentFilters: [],
       statFilters,
+      upgradeWeightFilters: [],
+      minWeightScore: null,
+      currentWeightedScore: null,
       ...verdict,
     };
   }
 
-  const equipmentFilters = buildEquipmentFilters(parsedItem, mode, rollBufferPct, phase);
+  let equipmentFilters = buildEquipmentFilters(parsedItem, mode, rollBufferPct, phase);
+
+  // In upgrade mode on caster weapons, never filter by physical DPS
+  if (mode === 'upgrade' && CASTER_WEAPONS.has(tradeCategory)) {
+    equipmentFilters = equipmentFilters.map((f) =>
+      f.key === 'pdps' || f.key === 'edps' ? { ...f, enabled: false } : f,
+    );
+  }
+  // In upgrade mode on martial weapons, raise floor meaningfully
+  if (mode === 'upgrade' && MARTIAL_WEAPONS.has(tradeCategory)) {
+    const isLeveling = phase === 'leveling';
+    equipmentFilters = equipmentFilters.map((f) => {
+      if (f.key === 'pdps' || f.key === 'edps') {
+        return {
+          ...f,
+          min: Math.max(Math.ceil(f.value * 1.15), isLeveling ? 95 : 220),
+        };
+      }
+      return f;
+    });
+  }
+  // In upgrade mode on armour/accessories, avoid over-constraining old low defense as a hard AND filter
+  if (mode === 'upgrade' && (tradeCategory.startsWith('armour.') || tradeCategory.startsWith('accessory.'))) {
+    equipmentFilters = equipmentFilters.map((f) => ({ ...f, enabled: false }));
+  }
+
   const pdpsActive = equipmentFilters.some((f) => f.key === 'pdps' && f.enabled);
 
   // Sum elemental resistances to decide if pseudo_total_elemental_resistance should be created
@@ -528,21 +779,74 @@ export function reduceItemMods(parsedItem, options = {}) {
   // Sort by weightScore descending for clean selection & display
   statFilters.sort((a, b) => b.weightScore - a.weightScore);
 
-  // Enable top value drivers
-  const maxEnabled = mode === 'upgrade' ? 5 : 4;
-  const minScoreThreshold = mode === 'upgrade' ? 25 : 30;
-  let enabledCount = 0;
+  let upgradeWeightFilters = [];
+  let minWeightScore = null;
+  let currentWeightedScore = null;
+  let verdict = null;
 
-  for (const f of statFilters) {
-    if (enabledCount >= maxEnabled) break;
-    if (!f.id) continue;
-    if (f.weightScore < minScoreThreshold) continue;
-    if (f.reasonTag === 'included_in_pseudo') continue;
-    f.enabled = true;
-    enabledCount += 1;
+  if (mode === 'upgrade' && parsedItem?.rarity !== 'Unique') {
+    // Build smart weighted-sum plan for ranking best upgrades within budget
+    const plan = buildUpgradeWeightPlan(parsedItem, {
+      characterProfile,
+      upgradeFocus,
+      phase,
+      maxLevel,
+    });
+    upgradeWeightFilters = plan.upgradeWeightFilters;
+    minWeightScore = plan.minWeightScore;
+    currentWeightedScore = plan.currentWeightedScore;
+
+    // On Boots, enforce Movement Speed as a hard AND filter so upgrades never lose MS
+    if (tradeCategory === 'armour.boots') {
+      const existingMs = statFilters.find((f) => f.reasonTag === 'movement_speed' && f.id);
+      const currentMs = Number(existingMs?.rollValue || 0);
+      const msFloor = phase === 'leveling'
+        ? Math.max(15, Math.min(25, currentMs || 15))
+        : Math.max(25, currentMs || 25);
+      if (existingMs) {
+        existingMs.enabled = true;
+        existingMs.min = msFloor;
+      } else {
+        statFilters.unshift({
+          key: 'upgrade_boots_ms',
+          id: WEIGHT_STAT_IDS.movementSpeed,
+          label: '#% increased Movement Speed',
+          rawLine: `${msFloor}% increased Movement Speed (Pflicht)`,
+          section: 'explicit',
+          rollValue: currentMs || msFloor,
+          min: msFloor,
+          weightScore: 95,
+          tierHint: 'T2',
+          reasonTag: 'movement_speed',
+          enabled: true,
+          isPseudo: false,
+        });
+      }
+    }
+
+    const levelTxt = maxLevel ? `Max-Level ${maxLevel}` : `Ziel-Level ~${plan.effectiveLevel}`;
+    const prioTxt = plan.priorityLabels.length > 0 ? ` · ${plan.priorityLabels.join(' · ')}` : '';
+    verdict = {
+      heuristicVerdict: 'upgrade_target',
+      heuristicExplanationDe: `Smarter Upgrade-Finder aktiv (${levelTxt} · Mindest-Score ${minWeightScore}${prioTxt}). Ergebnisse werden nach stärkstem Gesamtpaket sortiert.`,
+    };
+  } else {
+    // Pricecheck mode: enable top value drivers
+    const maxEnabled = 4;
+    const minScoreThreshold = 30;
+    let enabledCount = 0;
+
+    for (const f of statFilters) {
+      if (enabledCount >= maxEnabled) break;
+      if (!f.id) continue;
+      if (f.weightScore < minScoreThreshold) continue;
+      if (f.reasonTag === 'included_in_pseudo') continue;
+      f.enabled = true;
+      enabledCount += 1;
+    }
+
+    verdict = deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode, phase);
   }
-
-  const verdict = deriveHeuristicVerdict(parsedItem, statFilters, equipmentFilters, mode, phase);
 
   return {
     mode,
@@ -551,8 +855,13 @@ export function reduceItemMods(parsedItem, options = {}) {
     maxBudget,
     budgetCurrency,
     uncorruptedOnly,
+    maxLevel,
+    upgradeFocus,
     equipmentFilters,
     statFilters,
+    upgradeWeightFilters,
+    minWeightScore,
+    currentWeightedScore,
     ...verdict,
   };
 }

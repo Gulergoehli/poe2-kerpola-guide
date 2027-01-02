@@ -408,11 +408,37 @@ export function parseItemText(rawText, statBundle = null) {
   }
 
   const cleanBaseType = baseType.replace(/^Superior\s+/i, '').trim();
-  const tradeCategory =
-    statBundle?.baseTypes?.[cleanBaseType] ||
-    statBundle?.classToCategory?.[itemClass] ||
-    BUILTIN_CLASS_TO_CATEGORY[itemClass] ||
-    'unknown';
+  let resolvedBaseType = cleanBaseType;
+  let tradeCategory = statBundle?.baseTypes?.[cleanBaseType] || null;
+
+  if (!tradeCategory && nameLines.length === 1 && statBundle?.baseTypes && cleanBaseType) {
+    const lowerBase = cleanBaseType.toLowerCase();
+    let bestMatch = null;
+    for (const candidateBase of Object.keys(statBundle.baseTypes)) {
+      if (candidateBase.length < 4) continue;
+      if (bestMatch && candidateBase.length <= bestMatch.length) continue;
+      const lowerCand = candidateBase.toLowerCase();
+      const idx = lowerBase.indexOf(lowerCand);
+      if (idx === -1) continue;
+      const beforeOk = idx === 0 || !/[a-z0-9]/i.test(lowerBase[idx - 1]);
+      const afterIdx = idx + lowerCand.length;
+      const afterOk = afterIdx === lowerBase.length || !/[a-z0-9]/i.test(lowerBase[afterIdx]);
+      if (beforeOk && afterOk) {
+        bestMatch = candidateBase;
+      }
+    }
+    if (bestMatch) {
+      resolvedBaseType = bestMatch;
+      tradeCategory = statBundle.baseTypes[bestMatch];
+    }
+  }
+
+  if (!tradeCategory) {
+    tradeCategory =
+      statBundle?.classToCategory?.[itemClass] ||
+      BUILTIN_CLASS_TO_CATEGORY[itemClass] ||
+      'unknown';
+  }
 
   const index = getMatcherIndex(statBundle);
   const rawModLines = [];
@@ -682,7 +708,7 @@ export function parseItemText(rawText, statBundle = null) {
     itemClass,
     tradeCategory,
     name: name || null,
-    baseType: cleanBaseType,
+    baseType: resolvedBaseType,
     itemLevel,
     quality,
     requirements,
