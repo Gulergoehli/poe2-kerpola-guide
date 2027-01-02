@@ -30,6 +30,80 @@ export function isPobShareUrl(text) {
 }
 
 /**
+ * Parse a poe.ninja PoE 2 profile or character URL.
+ * Supports:
+ * - https://poe.ninja/poe2/profile/<account>/<league>/character/<name>
+ * - https://poe.ninja/poe2/builds/<league>/character/<account>/<name>
+ * - https://poe.ninja/poe2/profile/<account>
+ */
+export function parsePoeNinjaUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  const empty = { isPoeNinjaUrl: false, account: null, leagueSlug: null, characterName: null, cleanUrl: null };
+  if (!trimmed) return empty;
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return empty;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'poe.ninja' && host !== 'www.poe.ninja') return empty;
+
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  if (segments[0]?.toLowerCase() !== 'poe2') return empty;
+
+  const cleanUrl = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  const safeDecode = (s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  };
+
+  // /poe2/profile/<account>/<league>/character/<name>
+  if (segments[1]?.toLowerCase() === 'profile' && segments.length >= 6 && segments[4]?.toLowerCase() === 'character') {
+    return {
+      isPoeNinjaUrl: true,
+      account: safeDecode(segments[2]),
+      leagueSlug: safeDecode(segments[3]),
+      characterName: safeDecode(segments[5]),
+      cleanUrl,
+    };
+  }
+
+  // /poe2/builds/<league>/character/<account>/<name>
+  if (segments[1]?.toLowerCase() === 'builds' && segments.length >= 6 && segments[3]?.toLowerCase() === 'character') {
+    return {
+      isPoeNinjaUrl: true,
+      account: safeDecode(segments[4]),
+      leagueSlug: safeDecode(segments[2]),
+      characterName: safeDecode(segments[5]),
+      cleanUrl,
+    };
+  }
+
+  // /poe2/profile/<account>
+  if (segments[1]?.toLowerCase() === 'profile' && segments.length >= 3) {
+    return {
+      isPoeNinjaUrl: true,
+      account: safeDecode(segments[2]),
+      leagueSlug: null,
+      characterName: null,
+      cleanUrl,
+    };
+  }
+
+  return { isPoeNinjaUrl: true, account: null, leagueSlug: null, characterName: null, cleanUrl };
+}
+
+export function isPoeNinjaUrl(text) {
+  return parsePoeNinjaUrl(text).isPoeNinjaUrl;
+}
+
+/**
  * Detect whether a pasted string is likely a PoB2 export code, XML, or share URL.
  */
 export function isLikelyPobCode(text) {
@@ -490,9 +564,21 @@ export function parsePobCharacterXml(xmlText, statBundle = null, metaOverrides =
     };
   }
 
+  const ninjaInfo = parsePoeNinjaUrl(metaOverrides.poeNinjaUrl);
+  const classFallback = [
+    buildAttrs.ascendClassName && buildAttrs.ascendClassName !== 'None' ? buildAttrs.ascendClassName : null,
+    buildAttrs.className || null,
+  ].filter(Boolean).join(' ');
+  const resolvedName =
+    String(metaOverrides.characterName || '').trim() ||
+    ninjaInfo.characterName ||
+    String(buildAttrs.characterName || '').trim() ||
+    classFallback ||
+    'Mein Charakter';
+
   const levelNum = Math.max(1, Math.min(100, Math.round(Number(buildAttrs.level) || 1)));
   return {
-    character_name: String(metaOverrides.characterName || 'Kerpola').trim() || 'Charakter',
+    character_name: resolvedName,
     league: String(metaOverrides.league || 'Conquerors of Wraeclast').trim() || 'Standard',
     class_name: buildAttrs.className || null,
     ascendancy_name: buildAttrs.ascendClassName && buildAttrs.ascendClassName !== 'None'

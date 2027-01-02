@@ -385,32 +385,29 @@
             id="char-ninja-url"
             type="url"
             class="text-input"
-            value="https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola"
-            placeholder="https://poe.ninja/poe2/profile/..."
+            value="https://poe.ninja/poe2/profile/Gulergoehli-6343"
+            placeholder="https://poe.ninja/poe2/profile/Account/League/character/Name"
           />
-          <a id="btn-open-poe-ninja" class="btn-secondary" href="https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola" target="poe2_ninja">
+          <a id="btn-open-poe-ninja" class="btn-secondary" href="https://poe.ninja/poe2/profile/Gulergoehli-6343" target="poe2_ninja">
             poe.ninja ↗
           </a>
         </div>
         <p class="field-help">
-          Auf poe.ninja <strong>„Copy PoB Code“</strong> klicken → hier einfügen (oder einfach irgendwo in der App <strong>Strg+V</strong> drücken!).
+          Öffne deinen aktuellen Charakter auf poe.ninja → kopiere die <strong>Charakter-URL</strong> oben rein (Name wird automatisch übernommen) und füge den <strong>„Copy PoB Code“</strong> unten ein (oder einfach irgendwo in der App <strong>Strg+V</strong> drücken!).
         </p>
       </div>
 
       <form id="char-import-form" class="vault-section">
-        <label for="char-pob-input" class="field-label">PoB2 Export-Code, pobb.in-Link oder XML</label>
+        <label for="char-pob-input" class="field-label">poe.ninja-Link, PoB2 Export-Code, pobb.in-Link oder XML</label>
         <textarea
           id="char-pob-input"
           class="text-input mono"
           rows="4"
-          placeholder="eNrt... oder https://pobb.in/..."
+          placeholder="eNrt... oder https://poe.ninja/poe2/profile/... oder https://pobb.in/..."
         ></textarea>
         <div class="char-import-actions">
           <button type="submit" id="btn-import-pob" class="btn-primary">
             Importieren &amp; in Cloud speichern
-          </button>
-          <button type="button" id="btn-load-kerpola-starter" class="btn-secondary">
-            Kerpola Starter-Profil laden
           </button>
         </div>
         <div id="char-import-feedback" class="alert-box" role="status" hidden></div>
@@ -421,7 +418,7 @@
         <div class="char-quick-grid">
           <label class="quick-field">
             <span>Name</span>
-            <input id="char-edit-name" type="text" class="text-input" placeholder="Kerpola" />
+            <input id="char-edit-name" type="text" class="text-input" placeholder="Charaktername" />
           </label>
           <label class="quick-field">
             <span>Level</span>

@@ -3,6 +3,8 @@ import { reduceItemMods } from './parser/mod-reducer.js';
 import {
   isLikelyPobCode,
   isPobShareUrl,
+  parsePoeNinjaUrl,
+  isPoeNinjaUrl,
   decodePobCode,
   parsePobCharacterXml,
 } from './parser/pob-decoder.js';
@@ -31,78 +33,7 @@ import {
 import { renderResultCard, renderHistoryList, renderCharacterCard } from './ui/render.js';
 
 const DEFAULT_POE_NINJA_URL =
-  'https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerorsofwraeclast/character/Kerpola';
-
-const KERPOLA_STARTER_PROFILE = {
-  character_name: 'Kerpola',
-  league: 'Conquerors of Wraeclast',
-  class_name: 'Witch',
-  ascendancy_name: 'Lich',
-  level: 46,
-  stats: {
-    life: 653,
-    es: 574,
-    mana: 576,
-    spirit: 97,
-    spiritFree: 7,
-    combinedDps: 1138,
-    res: { fire: 45, cold: -20, lightning: 13, chaos: 7 },
-  },
-  skills: ['Essence Drain', 'Contagion', 'Soulrend', 'Despair', 'Dark Effigy', 'Withering Presence'],
-  equipment: {
-    'Weapon 1': {
-      slotKey: 'Weapon 1',
-      labelDe: 'Waffe 1',
-      itemName: 'Sapphire Rending Staff of Osmosis',
-      baseType: 'Rending Staff',
-      rarity: 'Magic',
-      reqLevel: 44,
-      rawText: `Item Class: Staves\nRarity: Magic\nSapphire Rending Staff of Osmosis\n--------\nRequires: Level 44\n--------\nItem Level: 44\n--------\n+42 to maximum Mana`,
-      summaryLine: 'Req 44 · 0 DPS-Mods',
-    },
-    Gloves: {
-      slotKey: 'Gloves',
-      labelDe: 'Armschützer',
-      itemName: 'Starter ES Gloves',
-      baseType: 'Velvet Gloves',
-      rarity: 'Rare',
-      reqLevel: 26,
-      rawText: `Item Class: Gloves\nRarity: Rare\nStarter Grip\nVelvet Gloves\n--------\nEnergy Shield: 32\nRequires: Level 26\n--------\nItem Level: 28\n--------\n+22 to maximum Life\n+14% to Fire Resistance`,
-      summaryLine: 'Req 26 · +22 Life · +14% Fire',
-    },
-    Boots: {
-      slotKey: 'Boots',
-      labelDe: 'Stiefel',
-      itemName: 'Starter Boots',
-      baseType: 'Wrapped Sandals',
-      rarity: 'Rare',
-      reqLevel: 30,
-      rawText: `Item Class: Boots\nRarity: Rare\nStarter Step\nWrapped Sandals\n--------\nEnergy Shield: 28\nRequires: Level 30\n--------\nItem Level: 32\n--------\n15% increased Movement Speed\n+28 to maximum Life`,
-      summaryLine: 'Req 30 · +15% MS · +28 Life',
-    },
-    Amulet: {
-      slotKey: 'Amulet',
-      labelDe: 'Amulett',
-      itemName: 'Brood Noose',
-      baseType: 'Solar Amulet',
-      rarity: 'Rare',
-      reqLevel: 38,
-      rawText: `Item Class: Amulets\nRarity: Rare\nBrood Noose\nSolar Amulet\n--------\nRequires: Level 38\n--------\nItem Level: 40\n--------\n12% increased Cast Speed\n+32 to maximum Mana`,
-      summaryLine: 'Req 38 · +12% Cast',
-    },
-    Belt: {
-      slotKey: 'Belt',
-      labelDe: 'Gürtel',
-      itemName: 'Conservative Rawhide Belt of Steel Skin',
-      baseType: 'Rawhide Belt',
-      rarity: 'Magic',
-      reqLevel: 20,
-      rawText: `Item Class: Belts\nRarity: Magic\nConservative Rawhide Belt of Steel Skin\n--------\nRequires: Level 20\n--------\nItem Level: 22\n--------\n+18 to Strength`,
-      summaryLine: 'Req 20 · 0 Resis',
-    },
-  },
-  poe_ninja_url: DEFAULT_POE_NINJA_URL,
-};
+  'https://poe.ninja/poe2/profile/Gulergoehli-6343';
 
 const DEMO_ITEMS = {
   'caster-staff': `Item Class: Staves
@@ -297,7 +228,6 @@ function cacheDom() {
     'char-import-form',
     'char-pob-input',
     'btn-import-pob',
-    'btn-load-kerpola-starter',
     'char-import-feedback',
     'char-quick-edit-form',
     'char-edit-name',
@@ -510,10 +440,13 @@ function renderCharacterSection() {
 function syncCharacterModalInputs() {
   const p = state.characterProfile;
   const url = p?.poe_ninja_url || DEFAULT_POE_NINJA_URL;
+  const ninjaMeta = parsePoeNinjaUrl(url);
   if (dom['char-ninja-url']) dom['char-ninja-url'].value = url;
   if (dom['btn-open-poe-ninja']) dom['btn-open-poe-ninja'].href = url;
-  if (dom['char-edit-name']) dom['char-edit-name'].value = p?.character_name || 'Kerpola';
-  if (dom['char-edit-level']) dom['char-edit-level'].value = p?.level ?? 46;
+  if (dom['char-edit-name']) {
+    dom['char-edit-name'].value = p?.character_name || ninjaMeta?.characterName || '';
+  }
+  if (dom['char-edit-level']) dom['char-edit-level'].value = p?.level ?? '';
   if (dom['char-edit-fire']) dom['char-edit-fire'].value = p?.stats?.res?.fire ?? 0;
   if (dom['char-edit-cold']) dom['char-edit-cold'].value = p?.stats?.res?.cold ?? 0;
   if (dom['char-edit-lightning']) dom['char-edit-lightning'].value = p?.stats?.res?.lightning ?? 0;
@@ -560,7 +493,54 @@ async function persistSettings(patch) {
 async function importCharacterInput(rawInput, { silentModal = false } = {}) {
   const cleaned = String(rawInput || '').trim();
   if (!cleaned) {
-    throw new Error('Bitte einen PoB2-Export-Code, pobb.in-Link oder XML einfügen.');
+    throw new Error('Bitte einen poe.ninja-Charakter-Link, PoB2-Export-Code, pobb.in-Link oder XML einfügen.');
+  }
+
+  if (isPoeNinjaUrl(cleaned)) {
+    const ninjaMeta = parsePoeNinjaUrl(cleaned);
+    if (!ninjaMeta.isPoeNinjaUrl) {
+      throw new Error('Die poe.ninja-URL konnte nicht erkannt werden.');
+    }
+    const cleanUrl = ninjaMeta.cleanUrl || cleaned;
+    const existing = state.characterProfile || {
+      character_name: 'Mein Charakter',
+      league: state.league || 'Conquerors of Wraeclast',
+      class_name: '',
+      ascendancy_name: '',
+      level: 1,
+      stats: { life: 0, es: 0, mana: 0, spirit: 0, res: { fire: 0, cold: 0, lightning: 0, chaos: 0 } },
+      skills: [],
+      equipment: {},
+      poe_ninja_url: cleanUrl,
+    };
+    const nextProfile = {
+      ...existing,
+      poe_ninja_url: cleanUrl,
+      character_name: ninjaMeta.characterName || existing.character_name,
+      league: existing.league || state.league || 'Conquerors of Wraeclast',
+    };
+    state.characterProfile = state.session?.user?.id
+      ? await saveCharacterProfile(state.session.user.id, nextProfile)
+      : nextProfile;
+    if (dom['char-ninja-url']) dom['char-ninja-url'].value = cleanUrl;
+    if (dom['btn-open-poe-ninja']) dom['btn-open-poe-ninja'].href = cleanUrl;
+    renderCharacterSection();
+    syncCharacterModalInputs();
+
+    const msg = ninjaMeta.characterName
+      ? `✓ poe.ninja-Charakter „${ninjaMeta.characterName}“ übernommen! Für Gear & Resistenzen auf der Seite kurz „Copy PoB Code“ klicken und hier einfügen.`
+      : '✓ poe.ninja-Profil gespeichert! Wähle dort deinen aktuellen Charakter und füge dessen URL oder PoB2-Export-Code ein.';
+    showToast(
+      ninjaMeta.characterName
+        ? `✓ Charakter „${ninjaMeta.characterName}“ aus poe.ninja übernommen!`
+        : '✓ poe.ninja-Profil-URL gespeichert!'
+    );
+    if (!silentModal && dom['char-import-feedback']) {
+      dom['char-import-feedback'].className = 'alert-box alert-success';
+      dom['char-import-feedback'].textContent = msg;
+      dom['char-import-feedback'].hidden = false;
+    }
+    return state.characterProfile;
   }
 
   let pobPayload = cleaned;
@@ -575,11 +555,12 @@ async function importCharacterInput(rawInput, { silentModal = false } = {}) {
   const bundle = await ensureStatBundle();
   const xmlText = await decodePobCode(pobPayload);
   const ninjaUrl = dom['char-ninja-url']?.value?.trim() || state.characterProfile?.poe_ninja_url || DEFAULT_POE_NINJA_URL;
-  const charNameOverride = state.characterProfile?.character_name || 'Kerpola';
+  const ninjaMeta = parsePoeNinjaUrl(ninjaUrl);
+  const charNameOverride = ninjaMeta?.characterName || undefined;
 
   const parsedProfile = parsePobCharacterXml(xmlText, bundle, {
     characterName: charNameOverride,
-    league: state.league || 'Conquerors of Wraeclast',
+    league: ninjaMeta?.league || state.league || 'Conquerors of Wraeclast',
     poeNinjaUrl: ninjaUrl,
   });
 
@@ -1105,7 +1086,7 @@ function bindEvents() {
         showToast('Zwischenablage ist leer.');
         return;
       }
-      if (isLikelyPobCode(text)) {
+      if (isLikelyPobCode(text) || isPoeNinjaUrl(text)) {
         await importCharacterInput(text, { silentModal: true });
         return;
       }
@@ -1124,12 +1105,16 @@ function bindEvents() {
     const text = event.clipboardData?.getData('text') || '';
     if (!text.trim()) return;
     event.preventDefault();
-    if (isLikelyPobCode(text)) {
+    if (isLikelyPobCode(text) || isPoeNinjaUrl(text)) {
       try {
-        showToast('PoB2-Code erkannt – importiere Charakter…');
+        showToast(
+          isPoeNinjaUrl(text)
+            ? 'poe.ninja-Link erkannt – übernehme Charakter…'
+            : 'PoB2-Code erkannt – importiere Charakter…'
+        );
         await importCharacterInput(text, { silentModal: true });
       } catch (err) {
-        showToast(`PoB2-Import fehlgeschlagen: ${err.message}`);
+        showToast(`Import fehlgeschlagen: ${err.message}`);
       }
       return;
     }
@@ -1176,6 +1161,10 @@ function bindEvents() {
   dom['char-ninja-url']?.addEventListener('input', () => {
     const val = dom['char-ninja-url'].value.trim() || DEFAULT_POE_NINJA_URL;
     if (dom['btn-open-poe-ninja']) dom['btn-open-poe-ninja'].href = val;
+    const ninjaMeta = parsePoeNinjaUrl(val);
+    if (ninjaMeta?.characterName && dom['char-edit-name']) {
+      dom['char-edit-name'].value = ninjaMeta.characterName;
+    }
   });
 
   dom['char-import-form']?.addEventListener('submit', async (event) => {
@@ -1197,39 +1186,20 @@ function bindEvents() {
     }
   });
 
-  dom['btn-load-kerpola-starter']?.addEventListener('click', async () => {
-    try {
-      const saved = state.session?.user?.id
-        ? await saveCharacterProfile(state.session.user.id, KERPOLA_STARTER_PROFILE)
-        : KERPOLA_STARTER_PROFILE;
-      state.characterProfile = saved;
-      state.upgradeMaxLevel = String(saved.level);
-      syncHeaderControlsUi();
-      renderCharacterSection();
-      syncCharacterModalInputs();
-      if (dom['char-import-feedback']) {
-        dom['char-import-feedback'].className = 'alert-box alert-success';
-        dom['char-import-feedback'].textContent = '✓ Kerpola Starter-Profil geladen & in Supabase gespeichert.';
-        dom['char-import-feedback'].hidden = false;
-      }
-      showToast('🧙 Kerpola Starter-Profil geladen!');
-    } catch (err) {
-      showToast(`Fehler: ${err.message}`);
-    }
-  });
-
   dom['char-quick-edit-form']?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const urlVal = dom['char-ninja-url']?.value?.trim() || DEFAULT_POE_NINJA_URL;
+    const ninjaMeta = parsePoeNinjaUrl(urlVal);
     const base = state.characterProfile || {
-      character_name: 'Kerpola',
-      league: state.league || 'Conquerors of Wraeclast',
-      class_name: 'Witch',
-      ascendancy_name: 'Lich',
-      level: 46,
+      character_name: ninjaMeta?.characterName || 'Mein Charakter',
+      league: ninjaMeta?.league || state.league || 'Conquerors of Wraeclast',
+      class_name: '',
+      ascendancy_name: '',
+      level: 1,
       stats: { life: 0, es: 0, mana: 0, spirit: 0, res: { fire: 0, cold: 0, lightning: 0, chaos: 0 } },
       skills: [],
       equipment: {},
-      poe_ninja_url: DEFAULT_POE_NINJA_URL,
+      poe_ninja_url: urlVal,
     };
     const updated = {
       ...base,

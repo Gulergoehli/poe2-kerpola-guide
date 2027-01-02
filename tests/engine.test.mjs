@@ -6,7 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 import { parseItemText } from '../src/parser/item-parser.js';
 import { reduceItemMods } from '../src/parser/mod-reducer.js';
-import { decodePobCode, isLikelyPobCode, parsePobCharacterXml } from '../src/parser/pob-decoder.js';
+import {
+  decodePobCode,
+  isLikelyPobCode,
+  isPoeNinjaUrl,
+  parsePoeNinjaUrl,
+  parsePobCharacterXml,
+} from '../src/parser/pob-decoder.js';
 import { buildTradeQuery } from '../src/trade/query-builder.js';
 import { summarizeMarketListings } from '../src/trade/outlier-filter.js';
 
@@ -356,7 +362,7 @@ Item Level: 28
 +14% to Fire Resistance`;
 
   const charProfile = {
-    character_name: 'Kerpola',
+    character_name: 'TestChar',
     level: 46,
     class_name: 'Witch',
     ascendancy_name: 'Lich',
@@ -461,8 +467,11 @@ test('11. PoB2 decoder roundtrip parses level, resistances, and equipped items',
 
   assert.equal(isLikelyPobCode(code), true);
   const decoded = await decodePobCode(code);
-  const profile = parsePobCharacterXml(decoded, statBundle, { characterName: 'Kerpola' });
+  const profile = parsePobCharacterXml(decoded, statBundle, {
+    poeNinjaUrl: 'https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerors-of-wraeclast/character/MyNewChar',
+  });
 
+  assert.equal(profile.character_name, 'MyNewChar');
   assert.equal(profile.level, 46);
   assert.equal(profile.class_name, 'Witch');
   assert.equal(profile.ascendancy_name, 'Lich');
@@ -472,5 +481,41 @@ test('11. PoB2 decoder roundtrip parses level, resistances, and equipped items',
   assert.equal(profile.equipment['Weapon 1'].baseType, 'Rending Staff');
   assert.equal(profile.equipment.Gloves.rarity, 'Rare');
 });
+
+test('12. parsePoeNinjaUrl extracts character name, account, and league slug without hardcoded defaults', () => {
+  const profileCharUrl = 'https://poe.ninja/poe2/profile/Gulergoehli-6343/conquerors-of-wraeclast/character/NewHero';
+  assert.equal(isPoeNinjaUrl(profileCharUrl), true);
+  assert.deepEqual(parsePoeNinjaUrl(profileCharUrl), {
+    isPoeNinjaUrl: true,
+    account: 'Gulergoehli-6343',
+    leagueSlug: 'conquerors-of-wraeclast',
+    characterName: 'NewHero',
+    cleanUrl: profileCharUrl,
+  });
+
+  const buildsCharUrl = 'https://poe.ninja/poe2/builds/dawn/character/Gulergoehli-6343/BuildsHero?i=0';
+  assert.equal(isPoeNinjaUrl(buildsCharUrl), true);
+  assert.deepEqual(parsePoeNinjaUrl(buildsCharUrl), {
+    isPoeNinjaUrl: true,
+    account: 'Gulergoehli-6343',
+    leagueSlug: 'dawn',
+    characterName: 'BuildsHero',
+    cleanUrl: 'https://poe.ninja/poe2/builds/dawn/character/Gulergoehli-6343/BuildsHero',
+  });
+
+  const accountOnlyUrl = 'https://poe.ninja/poe2/profile/Gulergoehli-6343/';
+  assert.equal(isPoeNinjaUrl(accountOnlyUrl), true);
+  assert.deepEqual(parsePoeNinjaUrl(accountOnlyUrl), {
+    isPoeNinjaUrl: true,
+    account: 'Gulergoehli-6343',
+    leagueSlug: null,
+    characterName: null,
+    cleanUrl: 'https://poe.ninja/poe2/profile/Gulergoehli-6343',
+  });
+
+  assert.equal(isPoeNinjaUrl('https://pobb.in/abc123'), false);
+  assert.equal(parsePoeNinjaUrl('not-a-url').isPoeNinjaUrl, false);
+});
+
 
 

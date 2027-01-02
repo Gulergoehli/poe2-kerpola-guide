@@ -157,7 +157,7 @@ export async function loadCharacterProfile(userId) {
 export async function saveCharacterProfile(userId, profile) {
   const payload = {
     user_id: userId,
-    character_name: String(profile.character_name || 'Kerpola').trim() || 'Charakter',
+    character_name: String(profile.character_name || 'Mein Charakter').trim() || 'Mein Charakter',
     league: String(profile.league || 'Conquerors of Wraeclast').trim() || 'Standard',
     class_name: profile.class_name || null,
     ascendancy_name: profile.ascendancy_name || null,
