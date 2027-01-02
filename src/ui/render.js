@@ -366,29 +366,6 @@ export function renderResultCard({
 
     ${upgradeSummaryHtml}
 
-    <div class="mods-section">
-      <div class="section-row-head">
-        <h3 class="section-heading">${currentMode === 'upgrade' ? 'Optionale Pflicht-Filter (AND)' : 'Mod-Reduktion &amp; Filter'}</h3>
-        <div class="buffer-pills" role="group" aria-label="Roll-Buffer wählen">
-          ${bufferPillsHtml}
-        </div>
-      </div>
-
-      ${
-        activeFiltersHtml
-          ? `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Aktive Pflicht-Filter (AND)' : 'Aktive Wert-Treiber (in Trade-Suche enthalten)'}</div>
-             <div class="mod-chips-grid">${activeFiltersHtml}</div>`
-          : `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Keine harten Pflicht-Filter (alle Stats werden oben gewichtet)' : 'Keine aktiven Stat-Filter (Basispreis-Suche)'}</div>`
-      }
-
-      ${
-        inactiveFiltersHtml
-          ? `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Weitere Item-Mods (1-Klick für Pflicht-AND)' : 'Deaktiviert / Noise (1-Klick zum Zuschalten)'}</div>
-             <div class="mod-chips-grid">${inactiveFiltersHtml}</div>`
-          : ''
-      }
-    </div>
-
     <div class="action-box">
       <div class="cta-row">
         <a
@@ -423,6 +400,29 @@ export function renderResultCard({
       </div>
 
       ${renderMarketBox(marketScan, marketLoading, marketError, divineToExalted)}
+    </div>
+
+    <div class="mods-section">
+      <div class="section-row-head">
+        <h3 class="section-heading">${currentMode === 'upgrade' ? 'Optionale Pflicht-Filter (AND)' : 'Mod-Reduktion &amp; Filter'}</h3>
+        <div class="buffer-pills" role="group" aria-label="Roll-Buffer wählen">
+          ${bufferPillsHtml}
+        </div>
+      </div>
+
+      ${
+        activeFiltersHtml
+          ? `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Aktive Pflicht-Filter (AND)' : 'Aktive Wert-Treiber (in Trade-Suche enthalten)'}</div>
+             <div class="mod-chips-grid">${activeFiltersHtml}</div>`
+          : `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Keine harten Pflicht-Filter (alle Stats werden oben gewichtet)' : 'Keine aktiven Stat-Filter (Basispreis-Suche)'}</div>`
+      }
+
+      ${
+        inactiveFiltersHtml
+          ? `<div class="mod-group-label">${currentMode === 'upgrade' ? 'Weitere Item-Mods (1-Klick für Pflicht-AND)' : 'Deaktiviert / Noise (1-Klick zum Zuschalten)'}</div>
+             <div class="mod-chips-grid">${inactiveFiltersHtml}</div>`
+          : ''
+      }
     </div>
   `;
 }

@@ -214,71 +214,47 @@
 
     <main class="app-main">
       <div class="workspace-grid">
-        <!-- Left / Primary Column: Character + Input + Result -->
-        <div class="primary-col">
-          <!-- Collapsible Character & Equipped Gear Card -->
-          <section id="character-card" class="card character-card" aria-label="Mein Charakter und Ausrüstung" hidden>
-            <div id="character-content"></div>
-          </section>
-
-          <!-- GFN Steam-Overlay Input Card -->
+        <!-- Left / Narrow Column: compact Item input + Cloud history -->
+        <aside class="sidebar-col" aria-label="Eingabe und Cloud-Historie">
           <section class="card input-card" aria-labelledby="input-card-title">
             <div class="card-head">
               <div>
-                <h2 id="input-card-title" class="card-title">Item einfügen (GFN Steam-Overlay)</h2>
-                <p class="card-sub">Im Spiel Item hovern → Ctrl+C → Button tippen oder direkt einfügen</p>
+                <h2 id="input-card-title" class="card-title">Item einfügen</h2>
+                <p class="card-sub">Überall <strong>Strg+V</strong> drücken oder hier einfügen</p>
               </div>
               <button type="button" id="btn-clear-input" class="btn-ghost btn-sm">Leeren</button>
             </div>
 
             <button type="button" id="btn-paste-check" class="btn-primary btn-paste-hero">
               <span aria-hidden="true">📋</span>
-              <span>Aus Zwischenablage einfügen &amp; prüfen</span>
+              <span>Einfügen &amp; prüfen</span>
             </button>
 
             <label for="item-input" class="sr-only">PoE 2 Item-Text (Ctrl+V)</label>
             <textarea
               id="item-input"
               class="text-input item-textarea mono"
-              rows="5"
+              rows="3"
               placeholder="Item Class: Staves&#10;Rarity: Rare&#10;...&#10;(Ctrl+V startet automatisch Parse &amp; Analyse)"
             ></textarea>
 
-            <div class="input-footer-row">
+            <div class="input-actions-row">
+              <button type="button" id="btn-analyze-manual" class="btn-secondary">Prüfen</button>
+            </div>
+
+            <details class="demo-details">
+              <summary class="demo-summary">Demo-Items</summary>
               <div class="demo-pills" aria-label="Demo-Items zum Sofort-Test">
-                <span class="demo-label">Demo:</span>
                 <button type="button" class="pill-btn" data-demo="caster-staff">Caster-Stab</button>
                 <button type="button" class="pill-btn" data-demo="rare-boots">Rare Boots</button>
                 <button type="button" class="pill-btn" data-demo="spirit-amulet">Spirit-Amulett</button>
                 <button type="button" class="pill-btn" data-demo="unique-helm">Unique Helm</button>
               </div>
-
-              <button type="button" id="btn-analyze-manual" class="btn-secondary">
-                Prüfen
-              </button>
-            </div>
+            </details>
 
             <div id="bundle-status" class="bundle-status" hidden></div>
           </section>
 
-          <!-- Result Card Container -->
-          <section id="result-section" class="card result-card" aria-live="polite" hidden>
-            <div id="result-content"></div>
-          </section>
-
-          <!-- Empty State (shown before first item check) -->
-          <section id="result-empty" class="card empty-state-card">
-            <div class="empty-icon" aria-hidden="true">⚖️</div>
-            <h2 class="empty-title">Bereit für den nächsten Check</h2>
-            <p class="empty-text">
-              Kopiere ein Item in Path of Exile 2 (englischer Client oder Ctrl+C) und klicke oben auf
-              <strong>„Aus Zwischenablage einfügen &amp; prüfen“</strong> – oder wähle eines der 4 Demo-Items.
-            </p>
-          </section>
-        </div>
-
-        <!-- Right / Secondary Column: Cloud History & Favorites -->
-        <aside class="sidebar-col" aria-labelledby="history-title">
           <section class="card history-card">
             <div class="card-head history-head">
               <h2 id="history-title" class="card-title">Cloud-Historie</h2>
@@ -299,6 +275,26 @@
             <div id="history-list" class="history-list"></div>
           </section>
         </aside>
+
+        <!-- Right / Wide Column: Character strip + Result (Gemini verdict first) -->
+        <div class="primary-col">
+          <section id="character-card" class="card character-card" aria-label="Mein Charakter und Ausrüstung" hidden>
+            <div id="character-content"></div>
+          </section>
+
+          <section id="result-section" class="card result-card" aria-live="polite" hidden>
+            <div id="result-content"></div>
+          </section>
+
+          <section id="result-empty" class="card empty-state-card">
+            <div class="empty-icon" aria-hidden="true">⚖️</div>
+            <h2 class="empty-title">Bereit für den nächsten Check</h2>
+            <p class="empty-text">
+              Kopiere ein Item in Path of Exile 2 (Ctrl+C) und drücke hier überall <strong>Strg+V</strong> –
+              oder nutze das Eingabefeld links bzw. eines der 4 Demo-Items.
+            </p>
+          </section>
+        </div>
       </div>
     </main>
   </div>

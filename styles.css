@@ -198,10 +198,11 @@ a:hover {
 }
 
 .item-textarea {
-  min-height: 118px;
+  min-height: 76px;
+  max-height: 150px;
   resize: vertical;
   line-height: 1.38;
-  font-size: 0.86rem;
+  font-size: 0.8rem;
 }
 
 /* Buttons */
@@ -363,10 +364,10 @@ button {
 .header-inner {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 10px 16px;
+  padding: 6px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .header-brand-row {
@@ -385,9 +386,9 @@ button {
 }
 
 .brand-compact .brand-emblem {
-  width: 34px;
-  height: 34px;
-  font-size: 1.1rem;
+  width: 28px;
+  height: 28px;
+  font-size: 0.95rem;
 }
 
 .brand-name {
@@ -410,7 +411,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px 14px;
+  gap: 6px 10px;
 }
 
 .control-group {
@@ -493,13 +494,13 @@ button {
 .app-main {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+  padding: 10px 14px calc(24px + env(safe-area-inset-bottom));
 }
 
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
-  gap: 16px;
+  grid-template-columns: minmax(280px, 325px) minmax(0, 1fr);
+  gap: 12px;
   align-items: start;
 }
 
@@ -507,7 +508,7 @@ button {
 .sidebar-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -515,7 +516,7 @@ button {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 12px 14px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 
@@ -524,7 +525,7 @@ button {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .card-title {
@@ -543,9 +544,9 @@ button {
 /* Input Card */
 .btn-paste-hero {
   width: 100%;
-  min-height: 54px;
-  font-size: 1rem;
-  margin-bottom: 12px;
+  min-height: 40px;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
 }
 
 .input-footer-row {
@@ -1347,7 +1348,7 @@ button {
 }
 
 /* Responsive: Steam Deck 1280x800, tablets & mobile */
-@media (max-width: 980px) {
+@media (max-width: 900px) {
   .workspace-grid {
     grid-template-columns: 1fr;
   }
@@ -1669,3 +1670,37 @@ button {
   color: var(--muted);
 }
 
+
+/* ---------- Compact input card (2-column cockpit) ---------- */
+.input-actions-row {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.demo-details {
+  margin-top: 8px;
+}
+
+.demo-summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.demo-details .demo-pills {
+  margin-top: 6px;
+}
+
+.demo-details .pill-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+}
+
+.sidebar-col .history-list {
+  max-height: 380px;
+  overflow-y: auto;
+}

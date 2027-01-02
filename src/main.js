@@ -136,7 +136,7 @@ const state = {
     auto_market_scan: false,
   },
   characterProfile: null,
-  characterCollapsed: false,
+  characterCollapsed: true,
   activeCharacterSlot: null,
   mode: 'pricecheck',
   phase: 'leveling',
